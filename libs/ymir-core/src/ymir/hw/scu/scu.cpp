@@ -68,6 +68,7 @@ void SCU::Reset(bool hard) {
             ch.Reset();
         }
         m_activeDMAChannelLevel = m_dmaChannels.size();
+        UpdateVDP1DMAActive();
     }
 
     m_dsp.Reset(hard);
@@ -655,6 +656,7 @@ void SCU::DMAReadIndirectTransfer(uint8 level) {
     ch.currSrcAddrInc = ch.srcAddrInc;
     ch.currDstAddrInc = ch.dstAddrInc;
     ch.InitTransfer();
+    UpdateVDP1DMAActive();
 
     devlog::trace<grp::dma_start>("SCU DMA{}: Starting indirect transfer at {:08X} - {:06X} bytes from {:08X} "
                                   "(+{:02X}{}) to {:08X} (+{:02X}{}){}",
@@ -889,7 +891,6 @@ void SCU::RunDMA(uint64 cycles) {
             // GunBlaze-S initiates a gigantic DMA transfer:
             //   0x6095728 (+4) -> 0x5C20620 (+2), 0x100000 bytes
             // Writes from SCU DMA to VDP1 registers seem to be ignored here.
-
             currDstAddr &= ~1u;
 
             // 8-bit -> 16/32-bit realignment
@@ -1147,6 +1148,25 @@ void SCU::RecalcDMAChannel() {
         }
         m_activeDMAChannelLevel = level;
         break;
+    }
+
+    UpdateVDP1DMAActive();
+}
+
+void SCU::UpdateVDP1DMAActive() {
+    bool active = false;
+    uint32 destination = 0;
+    if (m_activeDMAChannelLevel < m_dmaChannels.size()) {
+        const auto &channel = m_dmaChannels[m_activeDMAChannelLevel];
+        destination = channel.currDstAddr;
+        active = channel.active && channel.currDstAddr >= 0x5C0'0000 && channel.currDstAddr < 0x5C8'0000;
+    }
+
+    if (active != m_vdp1DMAActive) {
+        devlog::trace<grp::dma>("SCU DMA: VDP1 stall {} at destination {:08X}",
+                                active ? "started" : "ended", destination);
+        m_vdp1DMAActive = active;
+        m_cbVDP1DMAStateChange(active);
     }
 }
 
@@ -1603,6 +1623,7 @@ FORCE_INLINE void SCU::WriteRegByte(uint32 address, uint8 value) {
                     ch.active = false;
                 }
                 m_activeDMAChannelLevel = m_dmaChannels.size();
+                UpdateVDP1DMAActive();
             }
         }
         break;
@@ -1900,6 +1921,7 @@ FORCE_INLINE void SCU::WriteRegWord(uint32 address, uint16 value) {
                     ch.active = false;
                 }
                 m_activeDMAChannelLevel = m_dmaChannels.size();
+                UpdateVDP1DMAActive();
             }
         }
         break;
@@ -2128,6 +2150,7 @@ FORCE_INLINE void SCU::WriteRegLong(uint32 address, uint32 value) {
                     ch.active = false;
                 }
                 m_activeDMAChannelLevel = m_dmaChannels.size();
+                UpdateVDP1DMAActive();
             }
         }
         break;

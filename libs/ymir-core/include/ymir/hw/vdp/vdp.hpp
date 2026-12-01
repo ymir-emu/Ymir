@@ -337,6 +337,11 @@ private:
     CBTriggerEvent m_cbTriggerSpriteDrawEnd;
     CBTriggerEvent m_cbTriggerOptimizedINTBACKRead;
     CBTriggerEvent m_cbTriggerSMPCVBlankIN;
+    bool m_scudmaActive = false;
+
+    void SetSCUDMAActive(bool active) {
+        m_scudmaActive = active;
+    }
 
     core::Scheduler &m_scheduler;
     core::EventID m_phaseUpdateEvent;
@@ -504,6 +509,9 @@ private:
     void ExternalLatch(uint16 x, uint16 y);
 
 public:
+    const CBVDP1DMAStateChange CbVDP1DMAStateChange =
+        util::MakeClassMemberRequiredCallback<&VDP::SetSCUDMAActive>(this);
+
     const smpc::CBExternalLatch CbExternalLatch = util::MakeClassMemberRequiredCallback<&VDP::ExternalLatch>(this);
 
 public:

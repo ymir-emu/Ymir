@@ -44,7 +44,6 @@ void VDP::Reset(bool hard) {
     m_HRes = vdp::kDefaultResH;
     m_VRes = vdp::kDefaultResV;
     m_exclusiveMonitor = false;
-
     m_state.Reset(hard);
     m_renderer->Reset(hard);
 
@@ -263,6 +262,10 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
 }
 
 void VDP::Advance(uint64 cycles) {
+    if (m_scudmaActive) {
+        return;
+    }
+
     if (m_VDP1CtlState.drawing) {
         // HACK: give VDP1 way more cycles than needed to compensate for some optimizations not accounted for in VDP
         // cost estimations

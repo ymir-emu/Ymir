@@ -1,5 +1,6 @@
 ## Create the executable target
 add_executable(ymir-core-tests
+    src/hw/scu/scu_dma_tests.cpp
     src/hw/scu/scu_dsp_tests.cpp
 
     src/hw/sh2/sh2_disasm_tests.cpp
@@ -7,6 +8,7 @@ add_executable(ymir-core-tests
     src/hw/sh2/sh2_intc_tests.cpp
     src/hw/sh2/sh2_macwl_tests.cpp
 
+    src/hw/vdp/vdp_dma_stall_tests.cpp
     src/hw/vdp/vdp_vram_access_patterns_tests.cpp
 )
 add_executable(ymir::ymir-core-tests ALIAS ymir-core-tests)

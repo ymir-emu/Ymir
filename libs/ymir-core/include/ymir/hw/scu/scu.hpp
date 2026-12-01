@@ -73,9 +73,12 @@ public:
 
     void Reset(bool hard);
 
-    void MapCallbacks(CBExternalInterrupt master, CBExternalInterrupt slave) {
+    void MapCallbacks(CBExternalInterrupt master, CBExternalInterrupt slave,
+                      vdp::CBVDP1DMAStateChange cbVDP1DMAStateChange) {
         m_cbExternalMasterInterrupt = master;
         m_cbExternalSlaveInterrupt = slave;
+        m_cbVDP1DMAStateChange = cbVDP1DMAStateChange;
+        m_cbVDP1DMAStateChange(m_vdp1DMAActive);
     }
 
     void MapMemory(sys::SH2Bus &bus);
@@ -91,6 +94,11 @@ public:
     // This is used to stall the SH-2s.
     bool IsDMAActive() const {
         return m_activeDMAChannelLevel < m_dmaChannels.size() || m_dsp.dmaRun;
+    }
+
+    // Checks if the active SCU DMA channel is writing to VDP1 memory.
+    bool IsVDP1DMAActive() const {
+        return m_vdp1DMAActive;
     }
 
     // -------------------------------------------------------------------------
@@ -162,6 +170,7 @@ private:
 
     CBExternalInterrupt m_cbExternalMasterInterrupt;
     CBExternalInterrupt m_cbExternalSlaveInterrupt;
+    vdp::CBVDP1DMAStateChange m_cbVDP1DMAStateChange;
 
     CBDebugPortWrite m_cbDebugPortWrite;
 
@@ -201,6 +210,7 @@ private:
 
     std::array<DMAChannel, 3> m_dmaChannels;
     uint8 m_activeDMAChannelLevel;
+    bool m_vdp1DMAActive = false;
 
     void DMAReadIndirectTransfer(uint8 level);
 
@@ -209,6 +219,7 @@ private:
     void RunDMA(uint64 cycles);
 
     void RecalcDMAChannel();
+    void UpdateVDP1DMAActive();
 
     void TriggerImmediateDMA(uint32 index);
     void TriggerDMATransfer(DMATrigger trigger);
