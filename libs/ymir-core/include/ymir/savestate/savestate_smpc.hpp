@@ -28,6 +28,7 @@ struct SMPCSaveState {
         std::vector<uint8> report;
         size_t reportOffset;
         bool inProgress;
+        bool inOptimizedWindow;
     } intback;
 
     uint8 busValue;

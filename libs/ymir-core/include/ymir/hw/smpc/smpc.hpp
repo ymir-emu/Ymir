@@ -262,6 +262,7 @@ private:
     std::vector<uint8> m_intbackReport; // Full peripheral report for both ports
     size_t m_intbackReportOffset;       // Offset into full peripheral report to continue reading
     bool m_intbackInProgress;           // Whether an INTBACK peripheral report read is in progress
+    bool m_intbackInOptimizedWindow;    // Whether we are in the optimized INTBACK response window
 
     void TriggerOptimizedINTBACKRead();
     void TriggerVBlankIN();

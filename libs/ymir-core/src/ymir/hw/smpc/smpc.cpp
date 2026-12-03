@@ -93,6 +93,7 @@ void SMPC::Reset(bool hard) {
     m_intbackReportOffset = 0;
 
     m_intbackInProgress = false;
+    m_intbackInOptimizedWindow = false;
 
     m_scheduler.Cancel(m_commandEvent);
 }
@@ -189,6 +190,7 @@ void SMPC::SaveState(savestate::SMPCSaveState &state) const {
     state.intback.report = m_intbackReport;
     state.intback.reportOffset = m_intbackReportOffset;
     state.intback.inProgress = m_intbackInProgress;
+    state.intback.inOptimizedWindow = m_intbackInOptimizedWindow;
 
     state.busValue = m_busValue;
     state.resetDisable = m_resetDisable;
@@ -228,6 +230,7 @@ void SMPC::LoadState(const savestate::SMPCSaveState &state) {
     m_intbackReport = state.intback.report;
     m_intbackReportOffset = state.intback.reportOffset;
     m_intbackInProgress = state.intback.inProgress;
+    m_intbackInOptimizedWindow = state.intback.inOptimizedWindow;
 
     m_busValue = state.busValue;
     m_resetDisable = state.resetDisable;
@@ -755,6 +758,10 @@ void SMPC::INTBACK() {
         if (getStatus) {
             WriteINTBACKStatusReport();
         } else if (m_getPeripheralData) {
+            if (m_optimize && !m_intbackInOptimizedWindow) {
+                devlog::trace<grp::intback>("INTBACK peripheral report delayed until optimized window");
+                return;
+            }
             WriteINTBACKPeripheralReport();
         }
     }
@@ -766,17 +773,23 @@ void SMPC::INTBACK() {
 }
 
 void SMPC::TriggerOptimizedINTBACKRead() {
+    m_intbackInOptimizedWindow = true;
+
+    // Optimized INTBACK is triggered about 1ms before VBlank IN
     if (m_optimize) {
         m_optimize = false;
 
         if (SF && m_intbackInProgress && m_getPeripheralData) {
             devlog::trace<grp::intback>("Optimized INTBACK triggered");
-            m_scheduler.ScheduleFromNow(m_commandEvent, 0);
+            OREG[31] = static_cast<uint8>(Command::INTBACK);
+            INTBACK();
         }
     }
 }
 
 void SMPC::TriggerVBlankIN() {
+    m_intbackInOptimizedWindow = false;
+
     // Cause pending INTBACK to timeout
     if (m_intbackInProgress) {
         devlog::trace<grp::intback>("INTBACK timed out");
