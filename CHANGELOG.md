@@ -12,6 +12,7 @@ Uses save state file version 17.
 
 ### Fixes
 
+- CD Block (HLE): Trigger Busy state on Play Disc but not End Data Transfer. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
 - SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes input issues in NHL 98. (#936)
 - VDP1: Limit distorted quad timing calculations to system clipping area. Fixes VDP1 performance drops the Aborigine Forest in Shining the Holy Ark. (#922)
 - VDP1: Limit simple quad timing calculations to system clipping area. Fixes missing graphics during final Astal boss fight. (#976)
