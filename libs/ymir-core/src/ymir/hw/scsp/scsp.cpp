@@ -661,14 +661,14 @@ void SCSP::OnTransitionalTickEvent(core::EventContext &eventContext, void *userC
     // Check if the slot counter is aligned
     auto &scsp = *static_cast<SCSP *>(userContext);
     if ((scsp.m_currSlot & kSlotIndexMask) == 0) {
-        // Aligned; switch to the bigger tick event
+        // Aligned; switch to the bigger tick event and run it right away
         if constexpr (newStepShift == 5u) {
             scsp.m_scheduler.SetEventCallback(scsp.m_sampleTickEvent, &scsp, OnSampleTickEvent<debug, threaded>);
-            eventContext.Reschedule(kCyclesPerSample);
+            OnSampleTickEvent<debug, threaded>(eventContext, userContext);
         } else {
             scsp.m_scheduler.SetEventCallback(scsp.m_sampleTickEvent, &scsp,
                                               OnSlotTickEvent<newStepShift, debug, threaded>);
-            eventContext.Reschedule(kCyclesPerSlot << newStepShift);
+            OnSlotTickEvent<newStepShift, debug, threaded>(eventContext, userContext);
         }
     } else {
         // Not yet aligned; continue ticking slots one by one

@@ -42,6 +42,7 @@ Introduced save state file version 18.
     - Yuukyuu Gensoukyoku ensemble 2
     - Yuukyuu no Kobako Official Collection (#621)
     - Zero4 Champ DooZy-J Type-R (#354)
+- SCSP: Fix samples being skipped when toggling debug mode or switching step granularity.
 - SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes input issues in NHL 98. (#936)
 - VDP1: Don't introduce drawing cycle penalty when interrupting a drawing in progress. Fixes most Dark Seed II sprite glitches.
 - VDP1: Limit distorted quad timing calculations to system clipping area. Fixes VDP1 performance drops the Aborigine Forest in Shining the Holy Ark. (#922)
