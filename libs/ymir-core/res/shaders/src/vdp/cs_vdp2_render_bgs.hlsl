@@ -938,7 +938,7 @@ uint4 DrawNBG(uint2 pos, // pixel coordinates
                 } else {
                     // At top edge of the screen - read last character read the previous screen
                     // TODO: read character from the previous screen (store on CPU side)
-                    scrollPos.y += displayRes.y;
+                    scrollPos.y += displayRes.y - 8;
                 }
             }
         }
