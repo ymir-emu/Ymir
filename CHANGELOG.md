@@ -13,10 +13,8 @@ Introduced save state file version 18.
 ### Fixes
 
 - CD Block (HLE): Adjust Busy state triggers. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
-    - Now triggered on:
-        - Initialize CD System 
-        - Play Disc
-    - No longer triggered End Data Transfer
+    - Triggered on successful executions of Initialize CD System and Play Disc.
+    - No longer triggered on End Data Transfer.
 - GameDB: Force-enable SH-2 cache emulation for Die Hard Trilogy (Japan) to fix no-boot regression.
 - GameDB: Slow down VDP1 execution speed in Dungeons and Dragons Collection to glitched sprites. (#820)
 - GameDB: Introduce game-specific flag to stall the MSH2 when the SSH2 is signaled. Fixes multiple games not booting:
@@ -50,7 +48,9 @@ Introduced save state file version 18.
 - SCSP: Catch up samples before memory and register writes in threaded implementation.
 - SCSP: Fix samples being skipped when toggling debug mode or switching step granularity.
 - SCSP: Synchronize SCSP thread when receiving CDDA samples and toggling the M68K CPU.
-- SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes input issues in NHL 98. (#936)
+- SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes multiple games:
+    - NHL 98 now recognizes input. (#936)
+    - Zoku Hatsukoi Monogatari - Shuugaku Ryokou now boots. (#369)
 - VDP1: Don't introduce drawing cycle penalty when interrupting a drawing in progress. Fixes most Dark Seed II sprite glitches.
 - VDP1: Limit distorted quad timing calculations to system clipping area. Fixes VDP1 performance drops the Aborigine Forest in Shining the Holy Ark. (#922)
 - VDP1: Limit simple quad timing calculations to system clipping area. Fixes missing graphics during final Astal boss fight. (#976)
