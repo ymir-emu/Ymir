@@ -15,7 +15,7 @@ Introduced save state file version 18.
 - CD Block (HLE): Adjust Busy state triggers. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
     - Triggered on successful executions of Initialize CD System and Play Disc.
     - No longer triggered on End Data Transfer.
-- GameDB: Force-enable SH-2 cache emulation for Die Hard Trilogy (Japan) to fix no-boot regression.
+- GameDB: Force-enable SH-2 cache emulation for Die Hard Trilogy (all regions) to fix no-boot regression.
 - GameDB: Slow down VDP1 execution speed in Dungeons and Dragons Collection to glitched sprites. (#820)
 - GameDB: Introduce game-specific flag to stall the MSH2 when the SSH2 is signaled. Fixes multiple games not booting:
     - Another Memories (#443)
