@@ -257,6 +257,7 @@ void SCSP::SetDebugTracing(bool enable) {
 
 uint32 SCSP::ReceiveCDDA(std::span<uint8, 2352> data) {
     if (m_threadedSCSP) {
+        SyncSCSPThread();
         m_cddaMutex.lock();
     }
     util::ScopeGuard sgUnlock{[&] {
@@ -423,6 +424,7 @@ void SCSP::DumpDSPRegs(std::ostream &out) const {
 }
 
 void SCSP::SetCPUEnabled(bool enabled) {
+    SyncSCSPThread();
     if (m_m68kEnabled != enabled) {
         devlog::info<grp::base>("MC68EC00 processor {}", (enabled ? "enabled" : "disabled"));
         if (enabled) {
