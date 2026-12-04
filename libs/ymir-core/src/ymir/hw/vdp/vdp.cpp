@@ -387,6 +387,7 @@ FORCE_INLINE void VDP::VDP1WriteReg(uint32 address, uint16 value) {
             case 0x04: // PTMR
                 devlog::trace<grp::vdp1_regs>("Write to PTM={:d}", m_state.regs1.plotTrigger);
                 if (m_state.regs1.plotTrigger == 0b01) {
+                    const bool wasDrawing = m_VDP1CtlState.drawing;
                     VDP1BeginFrame();
 
                     // HACK: insert a delay to dodge some timing issues with games that trigger drawing too early
@@ -394,7 +395,9 @@ FORCE_INLINE void VDP::VDP1WriteReg(uint32 address, uint16 value) {
                     // - Fighter's History Dynamite
                     // - Cyberbots - Fullmetal Madness
                     // - Earthworm Jim 2
-                    if (m_state.VPhase != VerticalPhase::Active) {
+                    // Don't introduce a penalty when the VDP1 was already drawing. Dark Seed II interrupts drawing
+                    // constantly and overwrtes the command table shortly after each draw trigger.
+                    if (m_state.VPhase != VerticalPhase::Active && !wasDrawing) {
                         m_VDP1TimingPenaltyCycles += 25000;
                     }
                 }
@@ -973,6 +976,9 @@ void VDP::VDP1BeginFrame() {
     m_state.regs1.returnAddress = kVDP1NoReturn;
     m_state.regs1.nextCommandAddress = 0;
     m_state.regs1.currFrameEnded = false;
+
+    m_VDP1CtlState.spilloverCycles = 0;
+    m_VDP1TimingPenaltyCycles = 0;
 
     bool valid = !m_skipEmptyVDP1Table;
     if (!valid) {
