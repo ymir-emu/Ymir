@@ -2365,7 +2365,7 @@ struct Direct3D12VDPRenderer::Impl {
 
         // Constrain erase area to certain limits based on current resolution
         const uint32 maxH = (regs2.TVMD.HRESOn & 1) ? 428 : 400;
-        const uint32 maxV = VRes >> scaleV;
+        const uint32 maxV = (VRes - 1u) >> scaleV;
 
         vdp1.cpuEraseParams.coords.x1 = std::min<uint32>(regs1.eraseX1Latch, maxH) >> 3u;
         vdp1.cpuEraseParams.coords.y1 = std::min<uint32>(regs1.eraseY1Latch, maxV);
