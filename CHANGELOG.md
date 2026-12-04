@@ -12,7 +12,11 @@ Introduced save state file version 18.
 
 ### Fixes
 
-- CD Block (HLE): Trigger Busy state on Play Disc but not End Data Transfer. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
+- CD Block (HLE): Adjust Busy state triggers. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
+    - Now triggered on:
+        - Initialize CD System 
+        - Play Disc
+    - No longer triggered End Data Transfer
 - GameDB: Slow down VDP1 execution speed in Dungeons and Dragons Collection to glitched sprites. (#820)
 - GameDB: Introduce game-specific flag to stall the MSH2 when the SSH2 is signaled. Fixes multiple games not booting:
     - Another Memories (#443)

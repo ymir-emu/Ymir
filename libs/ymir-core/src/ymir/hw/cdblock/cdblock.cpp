@@ -1951,7 +1951,7 @@ void CDBlock::CmdInitializeCDSystem() {
 
     const uint8 statusCode = GetStatusCode();
     if (statusCode != kStatusCodeOpen && statusCode != kStatusCodeNoDisc) {
-        // TODO: switch to Busy for a bit before NoDisc/Pause
+        m_busyDelay = 3;
         if (m_cdif.HasDisc()) {
             m_status.statusCode = kStatusCodePause;
         } else {
