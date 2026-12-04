@@ -1,6 +1,6 @@
-=======================================
-Games that abuse slave SH-2 bus hogging
-=======================================
+===========================
+Games that hog the SH-2 bus
+===========================
 
 All of the games below rely on the main (SH-2) bus being hogged by the slave SH-2 when the master SH-2 grants it access
 to the bus, stalling its execution long enough to allow the slave SH-2 to run most of its initialization code that
