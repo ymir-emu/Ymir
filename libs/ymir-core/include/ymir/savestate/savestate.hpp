@@ -57,6 +57,10 @@ struct SaveState {
     uint64 ssh2SpilloverCycles;
     uint64 sh1SpilloverCycles;
     uint64 sh1FracCycles;
+
+    // HACK: SH-2 bus hogging
+    bool msh2StallPending;
+    uint64 msh2StallCycles;
 };
 
 } // namespace ymir::savestate

@@ -1,0 +1,71 @@
+=======================================
+Games that abuse slave SH-2 bus hogging
+=======================================
+
+All of the games below rely on the main (SH-2) bus being hogged by the slave SH-2 when the master SH-2 grants it access
+to the bus, stalling its execution long enough to allow the slave SH-2 to run most of its initialization code that
+happens to overwrite some shared memory used by the MSH2 to communicate which routines the SSH2 should run at MINIT.
+
+The symptom is a black screen, with the MSH2 sitting in a tight loop waiting for the value at 0x60FFC13 (SynchCount) to
+be a negative value. Writing 0xFF to that address gets the game unstuck.
+
+- Another Memories (Japan)
+- Device Reign (Japan)
+- Eternal Melody (Japan) (Rev A)
+- Game de Seishun (Japan) (Rev A)
+- Ginga Eiyuu Densetsu Plus (Japan)
+- Highschool Terra Story (Japan)
+- Ishin no Arashi (Japan)
+- Kamen Rider - Sakusen File 1 (Japan)
+- Machi (Japan) (Demo)
+- Magical Drop III - Toretate Zoukan-gou! (Japan) (Demo) (1M)
+- Murakoshi Seikai no Bakuchou Nihon Rettou (Japan)
+- Ninja Jajamaru-kun - Onigiri Ninpouchou Gold (Japan) (Demo)
+- Photo Genic (Japan)
+- Roommate - Ryouko in Summer Vacation (Japan) (2M)
+- SD Gundam G Century S (Japan)
+- Shutsudou! Miniskirt Police (Japan)
+- Super Tempo (Japan)
+- Tennis Arena (Japan)
+- Tilk - Aoi Umi kara Kita Shoujo (Japan)
+- Yuukyuu Gensoukyoku (Japan)
+- Yuukyuu Gensoukyoku 2nd Album (Japan)
+- Yuukyuu Gensoukyoku Demo (Japan)
+- Yuukyuu Gensoukyoku ensemble (Japan)
+- Yuukyuu Gensoukyoku ensemble 2 (Japan)
+- Yuukyuu no Kobako Official Collection (Japan)
+- Zero4 Champ DooZy-J Type-R (Japan)
+
+The analysis below was done with Super Tempo (Japan).
+
+During game boot-up, the MSH2 runs the following procedure:
+
+  60233F8  MSH2 writes to SMPC COMREG
+  6020CC6  MSH2 requests SMPC to turn SSH2 off then on
+  .......  MSH2 does a bunch of DMAC transfers and waits for them to complete
+  602C6A4  MSH2 fires FRT ICI on SSH2 -- this triggers SSH2 init routine (command 8, argument 0 -> 0602BCBA)
+  6020CEC  MSH2 returns from routine that wakes up SSH2
+  6020D1A  MSH2 enters function at 0x6021CAC which adds a few entries to the SSH2 table
+  6021CD2  MSH2 writes stuff for SSH2 to run
+  6021CDE  MSH2 fires FRT ICI on SSH2 -- should trigger 4, 2C -> 0602D1E8
+
+Shortly after starting the SSH2, the slave CPU runs its initialization routines which includes a very tight loop to fill
+regions of HWRAM (annotated with bus access cycles):
+
+  602BC18  22 02  mov.l  r0, @r2         ;  7  HWRAM write  (+ 7*4 HWRAM reads if cache line needs to be filled)
+  602BC1A  12 01  mov.l  r0, @(0x4, r2)  ;  7  HWRAM write
+  602BC1C  41 10  dt     r1              ;  0
+  602BC1E  8F FB  bf/s   0x602BC18       ;  0
+  602BC20  72 08  _add   0x8, r2         ;  0  (7*4 HWRAM reads if cache line needs to be filled)
+
+This loop saturates the bus even after taking into account the write buffer:
+- The first mov.l takes at least one cycle, occupying the write buffer and subsequently the bus for 7 cycles.
+- The second mov.l has to wait for the write buffer to flush, then the bus is held for another 7 cycles.
+- dt, bf/s and add together take less than 7 cycles (1+2+1 if the branch is taken, 1+1+1 if not).
+
+In subsequent iterations the first mov.l has to wait for the bus to release, resulting in the bus being 100% occupied by
+the slave CPU, leaving no room for the master SH-2 to access it, thus stalling the CPU until the loop is done.
+
+If the MSH2 is allowed to run freely, it will write the command 4, argument 2C before the SSH2 is done initializing its
+memory. Later, the SSH2 will trash the area, then handle the FRT ICI signal, attempt to process an invalid command and
+jump to 0, eventually causing it to reset. The MSH2 never receives a response and is stuck forever waiting on 60FFC13.

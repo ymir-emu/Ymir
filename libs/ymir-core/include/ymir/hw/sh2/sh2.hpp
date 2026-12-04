@@ -345,6 +345,11 @@ public:
         return m_debugSuspend;
     }
 
+    // Returns the FRT input captures trigger count.
+    uint64 GetInputCaptureCount() const {
+        return FRT.inputCaptureCount;
+    }
+
     class Probe {
     public:
         Probe(SH2 &sh2);

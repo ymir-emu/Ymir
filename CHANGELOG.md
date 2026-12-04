@@ -13,6 +13,34 @@ Uses save state file version 17.
 ### Fixes
 
 - CD Block (HLE): Trigger Busy state on Play Disc but not End Data Transfer. Fixes black screen after certain transitions on Die Hard Arcade. (#975)
+- GameDB: Introduce game-specific flag to stall the MSH2 when the SSH2 is signaled. Fixes multiple games not booting:
+    - Another Memories (#443)
+    - Device Reign (#544)
+    - Eternal Melody
+    - Game de Seishun
+    - Ginga Eiyuu Densetsu Plus
+    - Highschool Terra Story (#347)
+    - Ishin no Arashi (#429)
+    - Kamen Rider - Sakusen File 1
+    - Machi (Demo)
+    - Magical Drop III - Toretate Zoukan-gou! (Demo)
+        - Also included in Flash SegaSaturn Vol. 17 (#565)
+    - Murakoshi Seikai no Bakuchou Nihon Rettou (#407)
+    - Ninja Jajamaru-kun - Onigiri Ninpouchou Gold (Demo)
+    - Photo Genic (#662)
+    - Roommate - Ryouko in Summer Vacation
+    - SD Gundam - GCentury S (#552)
+    - Shutsudou! Miniskirt Police (#220)
+    - Super Tempo (#142)
+    - Tennis Arena (#403)
+    - Tilk - Aoi Umi kara Kita Shoujo (#373)
+    - Yuukyuu Gensoukyoku
+    - Yuukyuu Gensoukyoku (Demo)
+    - Yuukyuu Gensoukyoku 2nd Album
+    - Yuukyuu Gensoukyoku ensemble
+    - Yuukyuu Gensoukyoku ensemble 2
+    - Yuukyuu no Kobako Official Collection (#621)
+    - Zero4 Champ DooZy-J Type-R (#354)
 - SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes input issues in NHL 98. (#936)
 - VDP1: Limit distorted quad timing calculations to system clipping area. Fixes VDP1 performance drops the Aborigine Forest in Shining the Holy Ark. (#922)
 - VDP1: Limit simple quad timing calculations to system clipping area. Fixes missing graphics during final Astal boss fight. (#976)

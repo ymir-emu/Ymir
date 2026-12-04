@@ -84,6 +84,7 @@ struct SH2SaveState {
         uint8 TEMP;
         uint64 cycleCount;
         uint8 FTCSR_mask;
+        uint64 inputCaptureCount;
     } frt;
 
     struct INTC {

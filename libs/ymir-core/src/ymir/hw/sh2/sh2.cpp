@@ -2000,6 +2000,7 @@ FORCE_INLINE void SH2::TriggerFRTInputCapture() {
     if (FRT.TIER.ICIE) {
         RaiseInterrupt(InterruptSource::FRT_ICI);
     }
+    ++FRT.inputCaptureCount;
 }
 
 // -----------------------------------------------------------------------------

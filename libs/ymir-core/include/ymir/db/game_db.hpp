@@ -52,6 +52,7 @@ struct GameInfo {
         RelaxedVDP2BitmapCPAccessChecks = BIT(8), ///< Allow bitmap CP accesses during SH2 cycles
         SkipEmptyVDP1Table = BIT(9),              ///< Skip VDP1 command processing if the top of the table is empty
         VirtuaGunJitter = BIT(10),                ///< Add a bit of jitter to Virtua Gun coordinates
+        StallMSH2OnSSH2Start = BIT(11),           ///< Stall master SH-2 when starting slave SH-2
 #undef BIT
 
         // Proper fixes for each flag:
@@ -70,6 +71,8 @@ struct GameInfo {
         //   perfectly stable Virtua Gun positions. In reality, it's very unlikely to keep the aim perfectly steady at
         //   the same pixel. This adds a very small amount of jitter to the coordinates, just enough to get the affected
         //   game to register on-screen shots as shots and not reloads.
+        // - StallMSH2OnSSH2Start: accurately emulate the bus hogging that occurs when the master SH-2 hands over bus
+        //   control to the slave SH-2 while it is running a tight memory copy loop that saturates the bus.
     };
 
     Flags flags = Flags::None;        ///< Game compatibility flags

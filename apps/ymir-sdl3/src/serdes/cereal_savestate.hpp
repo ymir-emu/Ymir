@@ -175,6 +175,9 @@ void serialize(Archive &ar, SH2SaveState::DIVU &s, const uint32 version) {
 
 template <class Archive>
 void serialize(Archive &ar, SH2SaveState::FRT &s, const uint32 version) {
+    // v18:
+    // - New fields
+    //   - inputCaptureCount = 0
     // v5:
     // - New fields
     //   - FTCSR_mask = 0x00
@@ -186,6 +189,11 @@ void serialize(Archive &ar, SH2SaveState::FRT &s, const uint32 version) {
         ar(s.FTCSR_mask);
     } else {
         s.FTCSR_mask = 0x00;
+    }
+    if (version >= 18) {
+        ar(s.inputCaptureCount);
+    } else {
+        s.inputCaptureCount = 0;
     }
 }
 
@@ -1770,6 +1778,10 @@ void serialize(Archive &ar, CDDriveSaveState::CDStatusSaveState &s, const uint32
 
 template <class Archive>
 void serialize(Archive &ar, SaveState &s, const uint32 version) {
+    // v18:
+    // - New fields:
+    //   - bool msh2StallPending = !system.slaveSH2Enabled
+    //   - uint64 msh2StallCycles = 0
     // v14:
     // - New fields:
     //   - cdif = default
@@ -1861,6 +1873,12 @@ void serialize(Archive &ar, SaveState &s, const uint32 version) {
         ar(s.ssh2SpilloverCycles);
     } else {
         s.ssh2SpilloverCycles = 0;
+    }
+    if (version >= 18) {
+        ar(s.msh2StallPending, s.msh2StallCycles);
+    } else {
+        s.msh2StallPending = !s.system.slaveSH2Enabled;
+        s.msh2StallCycles = 0;
     }
     magic("END_");
 

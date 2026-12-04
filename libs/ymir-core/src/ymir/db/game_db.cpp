@@ -111,6 +111,35 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
 
     // This is probably here to stay. Forever.
     {"T-23202G", {.flags = VirtuaGunJitter}}, // Death Crimson (Japan) -- needs jitter or else shots count as reloads
+
+    // These need accurate SH-2 master/slave bus arbitration.
+    {"T-38001G",  {.flags = StallMSH2OnSSH2Start}}, // Another Memories (Japan) -- stuck on a black screen at startup
+    {"T-27810G",  {.flags = StallMSH2OnSSH2Start}}, // Device Reign (Japan) -- stuck on a black screen at startup
+    {"T-27802G",  {.flags = StallMSH2OnSSH2Start}}, // Eternal Melody (Japan) (Rev A) -- stuck on a black screen at startup
+    {"610616617", {.flags = StallMSH2OnSSH2Start}}, // Flash SegaSaturn Vol. 17 (Japan) -- Magical Drop III demo stuck on a black screen at startup
+    {"T-19711G",  {.flags = StallMSH2OnSSH2Start}}, // Game de Seishun (Japan) (Rev A) -- stuck on a black screen at startup
+    {"T-22303G",  {.flags = StallMSH2OnSSH2Start}}, // Ginga Eiyuu Densetsu Plus (Japan) -- stuck on a black screen after intro FMV
+    {"T-19715G",  {.flags = StallMSH2OnSSH2Start}}, // Highschool Terra Story (Japan) -- stuck on a black screen at startup
+    {"T-7645G",   {.flags = StallMSH2OnSSH2Start}}, // Ishin no Arashi (Japan) -- stuck on a black screen at startup
+    {"T-14101G",  {.flags = StallMSH2OnSSH2Start}}, // Kamen Rider - Sakusen File 1 (Japan) -- stuck on a black screen at startup
+    {"6106777",   {.flags = StallMSH2OnSSH2Start}}, // Machi (Japan) (Demo) -- stuck on a black screen at startup
+    {"6106569",   {.flags = StallMSH2OnSSH2Start}}, // Magical Drop III - Toretate Zoukan-gou! (Japan) (Demo) -- stuck on a black screen at startup
+    {"T-9115G",   {.flags = StallMSH2OnSSH2Start}}, // Murakoshi Seikai no Bakuchou Nihon Rettou (Japan) -- stuck on a black screen at startup
+    {"6106692",   {.flags = StallMSH2OnSSH2Start}}, // Ninja Jajamaru-kun - Onigiri Ninpouchou Gold (Japan) (Demo) -- stuck on a black screen at startup
+    {"T-1524G",   {.flags = StallMSH2OnSSH2Start}}, // Photo Genic (Japan) -- stuck on a black screen at startup
+    {"T-19504G",  {.flags = StallMSH2OnSSH2Start}}, // Roommate - Ryouko in Summer Vacation (Japan) -- stuck on a black screen at startup
+    {"T-13324G",  {.flags = StallMSH2OnSSH2Start}}, // SD Gundam G Century S (Japan) -- stuck on a black screen at startup
+    {"T-30812G",  {.flags = StallMSH2OnSSH2Start}}, // Shutsudou! Miniskirt Police (Japan) -- stuck on a black screen at startup
+    {"T-26413G",  {.flags = StallMSH2OnSSH2Start}}, // Super Tempo (Japan) -- black screen after the SEGA logo
+    {"T-17703G",  {.flags = StallMSH2OnSSH2Start}}, // Tennis Arena (Japan) -- stuck on a black screen at startup
+    {"T-32508G",  {.flags = StallMSH2OnSSH2Start}}, // Tilk - Aoi Umi kara Kita Shoujo (Japan) -- stuck on a black screen at startup
+    {"T-27804G",  {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu Gensoukyoku (Japan) -- stuck on a black screen at startup
+    {"T-27807G",  {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu Gensoukyoku 2nd Album (Japan) -- stuck on a black screen at startup
+    {"6106602",   {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu Gensoukyoku (Japan) (Demo) -- stuck on a black screen at startup
+    {"T-27808G",  {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu Gensoukyoku Ensemble (Japan) -- stuck on a black screen at startup
+    {"T-27809G",  {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu Gensoukyoku Ensemble 2 (Japan) -- stuck on a black screen at startup
+    {"T-27806G",  {.flags = StallMSH2OnSSH2Start}}, // Yuukyuu no Kobako Official Collection (Japan) -- stuck on a black screen at startup
+    {"T-21401G",  {.flags = StallMSH2OnSSH2Start}}, // Zero4 Champ DooZy-J Type-R (Japan) -- stuck on a black screen at startup
 };
 
 static const std::unordered_map<XXH128Hash, GameInfo> kGameInfosByHash = {

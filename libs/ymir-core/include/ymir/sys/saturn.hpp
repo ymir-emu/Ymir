@@ -462,6 +462,11 @@ private:
     uint64 m_sh1SpilloverCycles;  ///< SH-1 execution cycles spilled over between executions
     uint64 m_sh1FracCycles;       ///< SH-1 fractional execution cycles spilled over by clock ratio calculation
 
+    // HACK: SH-2 bus hogging
+    bool m_busHoggingHack = false;   ///< Whether the SH-2 bus hogging hack is enabled
+    bool m_msh2StallPending = false; ///< Whether to stall the master SH-2 when the slave SH-2 is signaled
+    uint64 m_msh2StallCycles = 0;    ///< Number of cycles to stall the master SH-2 for
+
     /// @brief Invoked when the CD interface detects a change in media.
     void OnMediaChanged();
 

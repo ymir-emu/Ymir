@@ -33,6 +33,7 @@ struct FreeRunningTimer {
 
         m_cycleCount = 0;
         m_clockDividerShift = kDividerShifts[TCR.CKSn];
+        inputCaptureCount = 0;
     }
 
     // Advances the cycle counter to the specified amount
@@ -404,6 +405,13 @@ struct FreeRunningTimer {
     mutable uint8 TEMP; // temporary storage to handle 16-bit transfers
 
     // -------------------------------------------------------------------------
+    // State
+
+    // Number of times ICI has been triggered.
+    // HACK: this is used to check if the MSH2 needs to be stalled as part of the StallMSH2OnSSH2Start hack.
+    uint64 inputCaptureCount;
+
+    // -------------------------------------------------------------------------
     // Save states
 
     void SaveState(savestate::SH2SaveState::FRT &state) const {
@@ -418,6 +426,7 @@ struct FreeRunningTimer {
         state.TEMP = TEMP;
         state.cycleCount = m_cycleCount;
         state.FTCSR_mask = FTCSR.mask;
+        state.inputCaptureCount = inputCaptureCount;
     }
 
     void LoadState(const savestate::SH2SaveState::FRT &state) {
