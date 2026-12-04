@@ -4,7 +4,7 @@
 
 In development.
 
-Uses save state file version 17.
+Introduced save state file version 18.
 
 ### New features and improvements
 
