@@ -17,6 +17,7 @@ Introduced save state file version 18.
         - Initialize CD System 
         - Play Disc
     - No longer triggered End Data Transfer
+- GameDB: Force-enable SH-2 cache emulation for Die Hard Trilogy (Japan) to fix no-boot regression.
 - GameDB: Slow down VDP1 execution speed in Dungeons and Dragons Collection to glitched sprites. (#820)
 - GameDB: Introduce game-specific flag to stall the MSH2 when the SSH2 is signaled. Fixes multiple games not booting:
     - Another Memories (#443)
