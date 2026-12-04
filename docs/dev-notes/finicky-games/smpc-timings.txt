@@ -18,6 +18,11 @@ Games that require INTBACK peripheral reports to be delayed
 Discworld
   Needs INTBACK to timeout at VBlank IN, otherwise doesn't respond to inputs.
 
+NHL 98
+  Requests an INTBACK 00 08 F0 (peripheral report only, with timing optimization) right at the start of VBlank IN.
+  Expects the status report to be delivered after VBlank OUT.
+  Fails to respond to inputs otherwise.
+
 Virtua Racing
   Requests an INTBACK 01 08 F0 (both reports, no timing optimization) right at the start of VBlank IN.
   Once the INTBACK interrupt is handled (still within VBlank), processes the status report and sends a continue request.
