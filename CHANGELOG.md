@@ -42,6 +42,7 @@ Introduced save state file version 18.
     - Yuukyuu Gensoukyoku ensemble 2
     - Yuukyuu no Kobako Official Collection (#621)
     - Zero4 Champ DooZy-J Type-R (#354)
+- SCSP: Catch up samples before memory and register writes in threaded implementation.
 - SCSP: Fix samples being skipped when toggling debug mode or switching step granularity.
 - SCSP: Synchronize SCSP thread when receiving CDDA samples and toggling the M68K CPU.
 - SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes input issues in NHL 98. (#936)

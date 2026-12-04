@@ -1372,59 +1372,12 @@ void SCSP::SCSPThreadLoop() {
     util::SetCurrentThreadName("SCSP thread");
 
     uint32 currGranularity = m_stepGranularity;
+    uint64 currStep = m_currSlotStep.load(std::memory_order_acquire);
 
     std::array<ThreadEvent, 64> events{};
 
-    while (m_threadRunning) {
-        const uint64 seq = m_wakeSeq.load(std::memory_order_acquire);
-
-        // Process all enqueued events
-        while (true) {
-            const size_t numEvents = m_threadEventQueue.try_dequeue_bulk_from_producer(m_ptokThreadEventQueue,
-                                                                                       events.begin(), events.size());
-            if (numEvents == 0) {
-                break;
-            }
-            for (size_t i = 0; i < numEvents; ++i) {
-                const auto &evt = events[i];
-
-                switch (evt.type) {
-                case ThreadEvent::Type::Reset:
-                    m_currSlotStep = 0;
-                    m_eventsProcessed.store(0, std::memory_order_release);
-                    break;
-                case ThreadEvent::Type::Write: //
-                {
-                    const bool isReg = (evt.write.address >= 0x5B0'0000);
-                    if (isReg) {
-                        if (evt.write.size == 1) {
-                            WriteReg<uint8, SCSPAccessType::SCU>(evt.write.address & 0xFFF,
-                                                                 static_cast<uint8>(evt.write.value));
-                        } else {
-                            WriteReg<uint16, SCSPAccessType::SCU>(evt.write.address & 0xFFF,
-                                                                  static_cast<uint16>(evt.write.value));
-                        }
-                    } else {
-                        if (evt.write.size == 1) {
-                            WriteWRAM<uint8>(evt.write.address & 0x7FFFF, static_cast<uint8>(evt.write.value));
-                        } else {
-                            WriteWRAM<uint16>(evt.write.address & 0x7FFFF, static_cast<uint16>(evt.write.value));
-                        }
-                    }
-                    break;
-                }
-
-                case ThreadEvent::Type::Quit: m_threadRunning = false; break;
-                }
-
-                m_eventsProcessed.fetch_add(1, std::memory_order_release);
-                m_eventsProcessed.notify_all();
-            }
-        }
-
-        // Process samples/substeps
-        uint64 currStep = m_currSlotStep.load(std::memory_order_acquire);
-        const uint64 tgtStep = m_targetSlotStep.load(std::memory_order_acquire);
+    // Processes samples/substeps up to the given slot step
+    auto catchUp = [&](uint64 tgtStep) {
         while (currStep < tgtStep) {
             const uint64 delta = tgtStep - currStep;
             if (delta >= 32u && m_currSlot == 0u && currGranularity >= 5) {
@@ -1472,6 +1425,58 @@ void SCSP::SCSPThreadLoop() {
                 currStep += 1u;
             }
         }
+    };
+
+    while (m_threadRunning) {
+        const uint64 seq = m_wakeSeq.load(std::memory_order_acquire);
+
+        // Process all enqueued events, each at the point in time it happened
+        while (true) {
+            const size_t numEvents = m_threadEventQueue.try_dequeue_bulk_from_producer(m_ptokThreadEventQueue,
+                                                                                       events.begin(), events.size());
+            if (numEvents == 0) {
+                break;
+            }
+            for (size_t i = 0; i < numEvents; ++i) {
+                const auto &evt = events[i];
+
+                switch (evt.type) {
+                case ThreadEvent::Type::Reset:
+                    currStep = 0;
+                    m_currSlotStep = 0;
+                    m_eventsProcessed.store(0, std::memory_order_release);
+                    break;
+                case ThreadEvent::Type::Write: //
+                {
+                    catchUp(evt.step);
+                    if (evt.write.address >= 0x5B0'0000) {
+                        if (evt.write.size == 1) {
+                            WriteReg<uint8, SCSPAccessType::SCU>(evt.write.address & 0xFFF,
+                                                                 static_cast<uint8>(evt.write.value));
+                        } else {
+                            WriteReg<uint16, SCSPAccessType::SCU>(evt.write.address & 0xFFF,
+                                                                  static_cast<uint16>(evt.write.value));
+                        }
+                    } else {
+                        if (evt.write.size == 1) {
+                            WriteWRAM<uint8>(evt.write.address & 0x7FFFF, static_cast<uint8>(evt.write.value));
+                        } else {
+                            WriteWRAM<uint16>(evt.write.address & 0x7FFFF, static_cast<uint16>(evt.write.value));
+                        }
+                    }
+                    break;
+                }
+
+                case ThreadEvent::Type::Quit: m_threadRunning = false; break;
+                }
+
+                m_eventsProcessed.fetch_add(1, std::memory_order_release);
+                m_eventsProcessed.notify_all();
+            }
+        }
+
+        // Process the remaining samples/substeps
+        catchUp(m_targetSlotStep.load(std::memory_order_acquire));
         m_currSlotStep.store(currStep, std::memory_order_release);
         m_currSlotStep.notify_all();
 
@@ -1548,6 +1553,7 @@ void SCSP::EnqueueWrite(uint32 address, T value) {
 }
 
 void SCSP::EnqueueEvent(ThreadEvent &&event) {
+    event.step = m_targetSlotStep.load(std::memory_order_relaxed);
     ++m_eventsEnqueued;
     m_threadEventQueue.enqueue(m_ptokThreadEventQueue, std::move(event));
     WakeSCSPThread();

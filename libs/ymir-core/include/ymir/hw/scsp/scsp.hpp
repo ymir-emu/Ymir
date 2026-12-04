@@ -1339,6 +1339,7 @@ private:
         enum class Type { Reset, Write, Quit };
 
         Type type;
+        uint64 step = 0;
         union {
             WriteEvent write;
         };
