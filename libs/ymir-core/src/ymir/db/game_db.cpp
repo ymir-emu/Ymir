@@ -45,7 +45,7 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-1515G",    {.flags = Cart_DRAM8Mbit | ForceSH2Cache}}, // Waku Waku 7 (Japan)
 
     // FastBusTimings and FastMC68EC000 should be removed when overall timings are improved.
-    {"T-1245G", {.flags = Cart_DRAM32Mbit}}, // Dungeons and Dragons Collection (Japan)
+    {"T-1245G", {.flags = Cart_DRAM32Mbit | SlowVDP1}}, // Dungeons and Dragons Collection (Japan) -- occasionally glitched sprites [SlowVDP1]
     {"T-1248G", {.flags = Cart_DRAM32Mbit}}, // Final Fight Revenge (Japan)
     {"T-1238G", {.flags = Cart_DRAM32Mbit}}, // Marvel Super Heroes vs. Street Fighter (Japan)
     {"T-1230G", {.flags = Cart_DRAM32Mbit}}, // Pocket Fighter (Japan)
