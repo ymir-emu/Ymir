@@ -15,7 +15,8 @@ namespace static_config {
     static constexpr bool max_timing_granularity = false;
 
     // Number of cycles to stall the MSH2 for when signaling the SSH2 via MINIT writes.
-    static constexpr uint64 msh2_stall_cycles = 2000;
+    static constexpr uint64 msh2_stall_cycles_uncached = 2000;
+    static constexpr uint64 msh2_stall_cycles_cached = 3000;
 
 } // namespace static_config
 
@@ -552,7 +553,8 @@ bool Saturn::Run() {
                     execCycles = masterSH2.Advance<debug, enableSH2Cache>(targetCycles, execCycles);
                     if (slaveSH2.GetInputCaptureCount() != inputCaptureCount) {
                         m_msh2StallPending = false;
-                        m_msh2StallCycles = static_config::msh2_stall_cycles;
+                        m_msh2StallCycles = enableSH2Cache ? static_config::msh2_stall_cycles_cached
+                                                           : static_config::msh2_stall_cycles_uncached;
                     }
                 } else {
                     execCycles = masterSH2.Advance<debug, enableSH2Cache>(targetCycles, execCycles);
