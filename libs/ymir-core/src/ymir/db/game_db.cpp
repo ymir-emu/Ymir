@@ -103,6 +103,8 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-24904G", {.flags = SlowVDP1}}, // Fishing Koushien II (Japan) -- expensive FMVs due to infinite loop drawing the same sprite over and over
     {"T-20002G", {.flags = SlowVDP1}}, // Funky Fantasy (Japan) -- expensive FMVs due to infinite loop drawing the same sprite over and over
     {"T-9513G",  {.flags = SlowVDP1}}, // Jikkyou Oshaberi Parodius - Forever with Me (Japan) -- no boot
+    {"T-8102G",  {.flags = SlowVDP1}}, // NBA Jam Tournament Edition (Japan) -- partial text on main menu
+    {"T-8102H",  {.flags = SlowVDP1}}, // NBA Jam Tournament Edition (USA) -- partial text on main menu
     {"T-32201G", {.flags = SkipEmptyVDP1Table}}, // Sekai no Shasou kara - I Swiss-hen - Alps Tozantetsudou no Tabi (Japan) -- runs invalid commands that break system clipping coordinates and abuses processing power
 
     // These need improved overall system timings. All of them result in FMVs being clipped.
