@@ -834,20 +834,33 @@ void VDP::BeginHPhaseLeftBorder() {
                                  m_state.regs1.plotTrigger, m_state.regs1.fbParamsChanged);
 
         bool erase = false;
-        bool swap = false;
+bool swap = false;
 
-        if (!m_state.regs1.fbSwapMode) {
-            // 1-cycle framebuffer erase+swap
-            erase = true;
+const bool vbe = m_state.regs1.tvmr.vblankErase;
+const bool fcm = m_state.regs1.fbSwapMode;
+const bool fct = m_state.regs1.fbSwapTrigger;
+
+if (!vbe && !fcm && !fct) {
+    // 1-cycle mode
+    erase = true;
+    swap = true;
+}
+else if (!vbe && fcm) {
+    // Manual erase/change
+    if (m_state.regs1.fbParamsChanged) {
+        if (fct) {
             swap = true;
-        } else if (m_state.regs1.fbParamsChanged) {
-            // Manual erase/swap
-            if (m_state.regs1.fbSwapTrigger) {
-                swap = true;
-            } else {
-                erase = true;
-            }
+        } else {
+            erase = true;
         }
+    }
+}
+else if (vbe && fcm && fct) {
+    // VBlank erase + manual change
+    if (m_state.regs1.fbParamsChanged) {
+        swap = true;
+    }
+}
 
         // Clear manual erase/swap trigger
         m_state.regs1.fbParamsChanged = false;
