@@ -25,7 +25,10 @@ void SCUDSPRegistersView::Display() {
 
     ImGui::BeginGroup();
     ImGui::Spacing();
-    ImGui::Checkbox("##reg_S", &dsp.sign);
+    bool sign = dsp.sign;
+    if (ImGui::Checkbox("##reg_S", &sign)) {
+        dsp.sign = sign;
+    }
     ImGui::NewLine();
     ImGui::SameLine(0, (frameHeight - ImGui::CalcTextSize("S").x) / 2);
     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y + cellPaddingHeight);
@@ -38,7 +41,10 @@ void SCUDSPRegistersView::Display() {
 
     ImGui::BeginGroup();
     ImGui::Spacing();
-    ImGui::Checkbox("##reg_Z", &dsp.zero);
+    bool zero = dsp.zero;
+    if (ImGui::Checkbox("##reg_Z", &zero)) {
+        dsp.zero = zero;
+    }
     ImGui::NewLine();
     ImGui::SameLine(0, (frameHeight - ImGui::CalcTextSize("Z").x) / 2);
     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y + cellPaddingHeight);
@@ -51,7 +57,10 @@ void SCUDSPRegistersView::Display() {
 
     ImGui::BeginGroup();
     ImGui::Spacing();
-    ImGui::Checkbox("##reg_C", &dsp.carry);
+    bool carry = dsp.carry;
+    if (ImGui::Checkbox("##reg_C", &carry)) {
+        dsp.carry = carry;
+    }
     ImGui::NewLine();
     ImGui::SameLine(0, (frameHeight - ImGui::CalcTextSize("C").x) / 2);
     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y + cellPaddingHeight);
@@ -64,7 +73,10 @@ void SCUDSPRegistersView::Display() {
 
     ImGui::BeginGroup();
     ImGui::Spacing();
-    ImGui::Checkbox("##reg_V", &dsp.overflow);
+    bool overflow = dsp.overflow;
+    if (ImGui::Checkbox("##reg_V", &overflow)) {
+        dsp.overflow = overflow;
+    }
     ImGui::NewLine();
     ImGui::SameLine(0, (frameHeight - ImGui::CalcTextSize("V").x) / 2);
     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y + cellPaddingHeight);
@@ -77,7 +89,10 @@ void SCUDSPRegistersView::Display() {
 
     ImGui::BeginGroup();
     ImGui::Spacing();
-    ImGui::Checkbox("##reg_T0", &dsp.dmaRun);
+    bool dmaRun = dsp.dmaRun;
+    if (ImGui::Checkbox("##reg_T0", &dmaRun)) {
+        dsp.dmaRun = dmaRun;
+    }
     ImGui::NewLine();
     ImGui::SameLine(0, (frameHeight - ImGui::CalcTextSize("T0").x) / 2);
     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y + cellPaddingHeight);
