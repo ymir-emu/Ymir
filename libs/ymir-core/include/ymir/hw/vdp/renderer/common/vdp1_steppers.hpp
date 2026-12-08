@@ -358,12 +358,10 @@ struct LineStepper {
             m_y += m_yMajInc * startClip;
             for (uint32 i = 0; i < startClip; ++i) {
                 m_accum -= m_num;
-                if (m_den != 0) {
-                    while (m_accum <= m_accumTarget) {
-                        m_accum += m_den;
-                        m_x += m_xMinInc;
-                        m_y += m_yMinInc;
-                    }
+                if (m_accum <= m_accumTarget) {
+                    m_accum += m_den;
+                    m_x += m_xMinInc;
+                    m_y += m_yMinInc;
                 }
             }
             length -= startClip;
