@@ -117,14 +117,14 @@ BCR2   00FC  00FC
                      (CS0 bus is 16 bit from hardwired MD4-3=01 pins)
 
 WCR    5555  5555
- 15-14  IW31-IW30  10=CS3 has 2 idle cycles
- 13-12  IW21-IW20  10=CS2 has 2 idle cycles
- 11-10  IW11-IW10  10=CS1 has 2 idle cycles
-   9-8  IW01-IW00  10=CS0 has 2 idle cycles
-   7-6  W31-W30    10=CS3 SDRAM CAS latency is 3 cycles; ignores external wait input
-   5-4  W21-W20    10=CS2 uses external wait input with 2 waits
-   3-2  W11-W10    10=CS1 uses external wait input with 2 waits
-   1-0  W01-W00    10=CS0 uses external wait input with 2 waits
+ 15-14  IW31-IW30  01=CS3 has 1 idle cycle
+ 13-12  IW21-IW20  01=CS2 has 1 idle cycle
+ 11-10  IW11-IW10  01=CS1 has 1 idle cycle
+   9-8  IW01-IW00  01=CS0 has 1 idle cycle
+   7-6  W31-W30    01=CS3 SDRAM CAS latency is 2 cycles; ignores external wait input
+   5-4  W21-W20    01=CS2 uses external wait input with 1 wait
+   3-2  W11-W10    01=CS1 uses external wait input with 1 wait
+   1-0  W01-W00    01=CS0 uses external wait input with 1 wait
 
 MCR    0078  0070
     15  TRP         0=SDRAM RAS precharge time of 1 cycle
