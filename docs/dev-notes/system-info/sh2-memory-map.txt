@@ -114,6 +114,7 @@ BCR2   00FC  00FC
    7-6  A3SZ1-0    11=ignored because CS3 is SDRAM
    5-4  A2SZ1-0    11=CS2 bus is 32-bit
    3-2  A1SZ1-0    11=CS1 bus is 32-bit
+                     (CS0 bus is 16 bit from hardwired MD4-3=01 pins)
 
 WCR    5555  5555
  15-14  IW31-IW30  10=CS3 has 2 idle cycles
