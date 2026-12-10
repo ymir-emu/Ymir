@@ -3781,8 +3781,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint16, false, emulateCache>(address) +
-                          AccessCycles<uint16, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp |= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
@@ -4048,8 +4048,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) +
-                          AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp ^= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
