@@ -2691,7 +2691,7 @@ NO_INLINE void SoftwareVDPRenderer::VDP2DrawSpriteLayer(uint32 y, const VDP2Regs
                 if constexpr (transparentMeshes) {
                     meshLayerOut.pixels.priority[xx] = 0;
                     meshLayerAttrs.shadowOrWindow[xx] = false;
-                    layerAttrs.specialType[xx] = SpriteData::Special::Transparent;
+                    meshLayerAttrs.specialType[xx] = SpriteData::Special::Transparent;
                     if (doubleResH) {
                         meshLayerOut.pixels.CopyPixel(xx, xx + 1);
                         meshLayerAttrs.CopyAttrs(xx, xx + 1);
