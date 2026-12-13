@@ -667,9 +667,9 @@ struct QuadStepper {
             m_degenerate = false;
         } else {
             // The quad is regular if all cross product signs match.
-            // If all signs match, the sum of the signs will be either 0 or 4.
+            // If all signs match, the sum of the signs will be either 0 or -4.
             const sint32 signSum = signABC + signBCD + signCDA + signDAB;
-            m_degenerate = (signSum & ~4) == 0;
+            m_degenerate = (-signSum & ~4) != 0;
         }
     }
 
