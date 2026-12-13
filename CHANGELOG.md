@@ -2,7 +2,7 @@
 
 ## Version 0.4.2
 
-In development.
+Released 2026-12-13.
 
 Introduced save state file version 18.
 
