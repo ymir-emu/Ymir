@@ -69,3 +69,27 @@ the slave CPU, leaving no room for the master SH-2 to access it, thus stalling t
 If the MSH2 is allowed to run freely, it will write the command 4, argument 2C before the SSH2 is done initializing its
 memory. Later, the SSH2 will trash the area, then handle the FRT ICI signal, attempt to process an invalid command and
 jump to 0, eventually causing it to reset. The MSH2 never receives a response and is stuck forever waiting on 60FFC13.
+
+
+=======
+Context
+=======
+
+The SH7604 contains a pair on pins labeled !BACK/!BRLS (bus acknowledge/release) and !BREQ/!BGR (bus request/grant) for
+the purposes of coordinating bus access. The pins have a different name based on the CPU role:
+- !BRLS and !BGR on the master CPU
+- !BACK and !BREQ on the slave CPU
+The master's !BRLS is connected to the slave's !BACK, and the same goes for !BGR and !BREQ.
+
+The master CPU owns the bus by default, which is signaled by the !BGR signal being deasserted (high). When an external
+devices (such as the slave CPU or the SCU) asserts the !BRLS pin, the master SH-2 finishes in progress bus operations
+then deasserts the !BGR signal to indicate that the bus is now released. At this point, further bus accesses from the
+master CPU are stalled and the !BRLS pin becomes an input. When the !BRLS signal is deasserted by the external device
+holding the bus, the master CPU deasserts !BGR and takes control of the bus again.
+
+The slave CPU is considered an external device to the master. In order to take control of the bus, it asserts its own
+!BREQ pin and waits for !BACK to be asserted to begin using the bus. The slave CPU is allowed to operate the bus for as
+many operations in a row as desired. In the tight loop above there's no room for a pause, resulting in the slave SH-2
+hogging the bus until the loop ends. Once done, the slave CPU deasserts its !BACK pin and returns the bus to the master.
+
+The Saturn does not use partial-share master mode.
