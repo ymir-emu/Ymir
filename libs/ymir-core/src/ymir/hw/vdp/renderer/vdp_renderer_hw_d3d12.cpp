@@ -3417,17 +3417,17 @@ struct Direct3D12VDPRenderer::Impl {
     void VDP1Cmd_SetUserClipping(uint32 cmdAddress) {
         VDP1State &state = vdpState.state1;
         const sint32 doubleV = vdp1.doubleV ? 1 : 0;
-        state.userClipX0 = bit::extract<0, 9>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x0C));
-        state.userClipX1 = bit::extract<0, 9>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x14));
-        state.userClipY0 = bit::extract<0, 8>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x0E));
-        state.userClipY1 = bit::extract<0, 8>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x16));
+        state.userClipX0 = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x0C));
+        state.userClipX1 = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x14));
+        state.userClipY0 = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x0E));
+        state.userClipY1 = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x16));
     }
 
     void VDP1Cmd_SetSystemClipping(uint32 cmdAddress) {
         VDP1State &state = vdpState.state1;
         const sint32 doubleV = vdp1.doubleV ? 1 : 0;
-        state.sysClipH = bit::extract<0, 9>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x14));
-        state.sysClipV = bit::extract<0, 8>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x16));
+        state.sysClipH = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x14));
+        state.sysClipV = bit::extract<0, 12>(vdpState.mem1.ReadVRAM<uint16>(cmdAddress + 0x16));
     }
 
     void VDP1Cmd_SetLocalCoordinates(uint32 cmdAddress) {

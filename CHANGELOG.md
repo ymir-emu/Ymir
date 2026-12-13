@@ -10,6 +10,8 @@ Uses save state file version 18.
 
 ### Fixes
 
+- VDP1: Fix bit width of user and system clipping coordinates.
+
 
 ## Version 0.4.2
 
