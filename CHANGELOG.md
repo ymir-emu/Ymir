@@ -1,5 +1,16 @@
 # Ymir changelog
 
+## Version 0.4.4
+
+In development.
+
+Uses save state file version 18.
+
+### New features and improvements
+
+### Fixes
+
+
 ## Version 0.4.3
 
 Released 2026-12-14.
