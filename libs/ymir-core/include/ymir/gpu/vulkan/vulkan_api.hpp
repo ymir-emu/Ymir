@@ -5,7 +5,9 @@
 @brief Includes the Vulkan API with project-wide preprocessor configurations
 */
 
-#define VK_NO_PROTOTYPES
+#ifndef VK_NO_PROTOTYPES
+    #define VK_NO_PROTOTYPES
+#endif
 #include <vulkan/vulkan.h>
 
 #define VULKAN_HPP_DISPATCH_LOADER_DYNAMIC 1

@@ -117,6 +117,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_misc.h>
+#include <SDL3/SDL_vulkan.h>
 
 #include <backends/imgui_impl_sdl3.h>
 
@@ -784,7 +785,10 @@ void App::RunEmulator() {
         SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
         SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, settings.video.fullScreen.Get());
 #if YMIR_PLATFORM_HAS_VULKAN
-        SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+        // Create window with Vulkan support only if Vulkan can be loaded successfully
+        if (SDL_Vulkan_LoadLibrary(nullptr) && SDL_Vulkan_GetVkGetInstanceProcAddr() != nullptr) {
+            SDL_SetBooleanProperty(windowProps, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+        }
 #endif
     }
 

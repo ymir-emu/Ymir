@@ -443,7 +443,7 @@ if (Vulkan_FOUND)
         src/app/services/gfx/gfx_vulkan_utils.hpp
     )
     target_link_libraries(ymir-sdl3 PRIVATE
-        Vulkan::Vulkan
+        Vulkan::Headers
     )
 endif ()
 

@@ -10,6 +10,7 @@ Uses save state file version 18.
 
 ### Fixes
 
+- App: Load Vulkan dynamically to avoid hard dependency with the dynamic library. (#983)
 - VDP1: Degenerate quad checks were inverted.
 - VDP1: Fix bit width of user and system clipping coordinates.
 

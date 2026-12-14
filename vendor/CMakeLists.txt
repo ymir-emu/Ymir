@@ -70,6 +70,12 @@ if (WIN32)
     add_subdirectory(wil)
 endif ()
 
+# volk - https://github.com/zeux/volk
+if (Vulkan_FOUND)
+    message(STATUS "==> volk")
+    add_subdirectory(volk)
+endif ()
+
 ####################################################################################################
 # Other dependencies
 
