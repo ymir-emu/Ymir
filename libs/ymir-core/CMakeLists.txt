@@ -568,6 +568,7 @@ if (Vulkan_FOUND)
     target_link_libraries(ymir-core PRIVATE
         Vulkan::Headers
         Vulkan::SPIRV-Tools
+        volk::volk
     )
 endif ()
 
