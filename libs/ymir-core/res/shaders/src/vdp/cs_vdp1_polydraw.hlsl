@@ -36,10 +36,10 @@
 //     - index 25 -> span 2 pixel 13 (last)
 //     - index 26 -> out of bounds, discarded
 // - Spans are drawn parallel using order-independent algorithms depending on the blending mode
-//   - MSB applies the bit directly to FBRAM with InterlockedOr (or set bits in a dedicated buffer; check which is faster)
+//   - MSB applies the bit directly to FBRAM with InterlockedOr
 //   - Replace and Half-Luminance use InterlockedMax with a sequence number to write the latest version of a pixel to the output
 //   - Shadow increments per-pixel shift counters with InterlockedAdd
-//   - Half-Transparency uses aper-pixel linked lists for order-independent transparency
+//   - Half-Transparency uses per-pixel linked lists for order-independent transparency
 // - The output merger shader applies the output of this shader to the output FBRAM in 32-bit units (2 or 4 pixels at a time)
 //   - Skipped for MSB (unless using a dedicated buffer)
 
