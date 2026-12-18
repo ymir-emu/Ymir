@@ -11,6 +11,7 @@
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace ymir::sh2 {
 
@@ -976,44 +977,143 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
             uint32 way = entry.FindWay(address);
 
             if (IsValidCacheWay(way)) {
-                return 1;
+                return 1u;
             } else {
                 // Cache miss - fill cache line
-                // TODO: stall bus for 4 accesses
-                return m_bus.GetAccessCycles<T, write>(address);
+                if (address <= 0x1FF'FFFF) {
+                    // CS0: 8x 16-bit reads
+                    return 8 * CS0AccessCycles<uint16>(address);
+                }
+                if (address <= 0x5FF'FFFF) {
+                    // CS1/CS2: 4x 32-bit reads
+                    return 4 * CS12AccessCycles(address);
+                }
+                // CS3 is SDRAM (HWRAM) -> 4x 32-bit burst read
+                return 8u;
             }
         } else if constexpr (!emulateCache) {
             // Simplified model - assume cache hits on all accesses to cached area
-            return 1;
+            return 1u;
         }
         [[fallthrough]];
     case 0b001: [[fallthrough]];
     case 0b101: // cache-through
-        return m_bus.GetAccessCycles<T, write>(address);
-    case 0b010: return 1;        // associative purge
-    case 0b011: return 1;        // cache address array
+    {
+        address &= 0x7FF'FFFF;
+        if (address <= 0x1FF'FFFF) {
+            return CS0AccessCycles<T>(address);
+        }
+        if (address <= 0x5FF'FFFF) {
+            return CS12AccessCycles(address);
+        }
+        return write ? 4u : 8u;
+    }
+    case 0b010: return 1u;       // associative purge
+    case 0b011: return 1u;       // cache address array
     case 0b100: [[fallthrough]]; // cache data array
-    case 0b110: return 1;        // cache data array
-    case 0b111: return 4;        // I/O area
+    case 0b110: return 1u;       // cache data array
+    case 0b111: return 4u;       // I/O area
     }
 
     util::unreachable();
 }
 
 template <bool emulateCache>
-uint64 SH2::AccessCyclesRMWByte(uint32 address) {
+FORCE_INLINE_EX uint64 SH2::AccessCyclesRMWByte(uint32 address) {
     const uint32 partition = (address >> 29u) & 0b111;
     switch (partition) {
-    case 0b000:                  // cache
+    case 0b000: [[fallthrough]]; // cache
     case 0b001: [[fallthrough]]; // cache-through
     case 0b101:                  // cache-through
     {
-        const uint64 readCycles = m_bus.GetAccessCycles<uint8, false>(address);
-        return readCycles - 1;
+        const uint64 readCycles = AccessCycles<uint8, false, emulateCache>(address);
+        return readCycles - 1u;
     }
     default: // everything else
         return AccessCycles<uint8, false, emulateCache>(address) + AccessCycles<uint8, true, emulateCache>(address);
     }
+}
+
+// Standard Saturn timing configuration for CS0/CS1/CS2 (ordinary spaces): 1 wait state, external wait input enabled
+// CS0 is 16-bit, all other spaces are 32-bit.
+constexpr uint64 kOrdinaryCycles = 3u; // T1 Tw [Twx ...] T2
+
+// CS3 is SDRAM, which has different timing characteristics.
+
+template <mem_primitive T>
+FORCE_INLINE_EX uint64 SH2::CS0AccessCycles(uint32 address) {
+    // 32-bit accesses are broken down into two consecutive 16-bit accesses
+    static constexpr uint64 kShift = std::is_same_v<T, uint32> ? 1u : 0u;
+
+    // LWRAM is asynchronous DRAM and has 4 wait states with very few accesses taking an extra cycle depending on
+    // internal DRAM state. Every other region in CS0 space has 5 external wait states.
+    const uint64 Twx = util::AddressInRange<0x020'0000, 0x03F'FFFF>(address) ? 4u : 5u;
+
+    return (kOrdinaryCycles + Twx) << kShift;
+}
+
+FORCE_INLINE_EX uint64 SH2::CS12AccessCycles(uint32 address) {
+    // Most accesses in this region vary based on the states of the accessed chips and SCU bus configuration
+
+    static constexpr uint32 kAddressSpaceSize = 0x600'0000;
+    static constexpr uint32 kAddressMask = 0x7FF'FFFF;
+    static constexpr uint32 kAddressShift = 16u;
+    static constexpr uint32 kNumEntries = kAddressSpaceSize >> kAddressShift;
+
+    static constexpr auto kTimings = [] {
+        // TODO: honor SCU bus configuration (ASR0, ASR1, and eventually AREF)
+        std::array<uint64, kNumEntries> arr{};
+
+        // Default timing for areas with unknown timings
+        arr.fill(20u);
+
+        auto fill = [&](uint32 start, uint32 end, uint64 cycles) {
+            if (end < start) {
+                return;
+            }
+            start >>= kAddressShift;
+            end >>= kAddressShift;
+            std::fill_n(arr.begin() + start, end - start + 1u, cycles);
+        };
+
+        // SCU A-Bus CS0/CS1 area (cartridges)
+        // TODO: fill(0x200'0000, 0x4FF'FFFF, ??);
+
+        // SCSP RAM and registers
+        // 41-45 cycles in 320 pixel clock
+        // 44-47 cycles in 352 pixel clock
+        // SCSP accesses cross different clock domains resulting in a small amount of variance depending on their
+        // alignment.
+        fill(0x5A0'0000, 0x5BF'FFFF, 44u);
+
+        // VDP1 VRAM and framebuffer
+        // 41-42 cycles
+        // Framebuffer accesses take 4 extra cycles if done to sequential addresses instead of the same address
+        fill(0x5C0'0000, 0x5CF'FFFF, 41u);
+
+        // VDP1 registers
+        // 25 cycles
+        fill(0x5D0'0000, 0x5D7'FFFF, 25u);
+
+        // VDP2 VRAM
+        // 34-38 cycles
+        // Depends on the access rights defined in the CYCxn registers. Not emulated yet.
+        fill(0x5E0'0000, 0x5EF'FFFF, 36u);
+
+        // VDP2 CRAM
+        // 34-37 cycles
+        fill(0x5F0'0000, 0x5FB'FFFF, 36u);
+
+        // SCU registers
+        // 4-5 cycles, depending on which register is accessed
+        fill(0x5FE'0000, 0x5FE'FFFF, 4u);
+
+        return arr;
+    }();
+
+    const uint64 Twx = kTimings[(address & kAddressMask) >> kAddressShift];
+
+    return kOrdinaryCycles + Twx;
 }
 
 // -----------------------------------------------------------------------------

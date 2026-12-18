@@ -45,20 +45,18 @@ struct GameInfo {
 
 #define BIT(x) 1ull << x##ull
         ForceSH2Cache = BIT(3),                   ///< SH-2 cache emulation required for the game to work
-        FastBusTimings = BIT(4),                  ///< Fast bus timings required to fix stability issues
-        FastMC68EC000 = BIT(5),                   ///< Overclocked MC68EC000 required to fix stability issues
-        StallVDP1OnVRAMWrites = BIT(6),           ///< Stall/slow down VDP1 drawing on VDP1 VRAM writes
-        RelaxedVDP2BitmapCPAccessChecks = BIT(7), ///< Allow bitmap CP accesses during SH2 cycles
-        SkipEmptyVDP1Table = BIT(8),              ///< Skip VDP1 command processing if the top of the table is empty
-        VirtuaGunJitter = BIT(9),                 ///< Add a bit of jitter to Virtua Gun coordinates
-        StallMSH2OnSSH2Start = BIT(10),           ///< Stall master SH-2 when starting slave SH-2
+        FastMC68EC000 = BIT(4),                   ///< Overclocked MC68EC000 required to fix stability issues
+        StallVDP1OnVRAMWrites = BIT(5),           ///< Stall/slow down VDP1 drawing on VDP1 VRAM writes
+        RelaxedVDP2BitmapCPAccessChecks = BIT(6), ///< Allow bitmap CP accesses during SH2 cycles
+        SkipEmptyVDP1Table = BIT(7),              ///< Skip VDP1 command processing if the top of the table is empty
+        VirtuaGunJitter = BIT(8),                 ///< Add a bit of jitter to Virtua Gun coordinates
+        StallMSH2OnSSH2Start = BIT(9),            ///< Stall master SH-2 when starting slave SH-2
 #undef BIT
 
         // Proper fixes for each flag:
         // - ForceSH2Cache: SH-2 cache emulation *is* the accurate choice, so the flag should stay as is
         //   - it simply forces-on the cache emulation option, which isn't needed by most games and introduces a
         //     noticeable performance penalty for no gain.
-        // - FastBusTimings: advanced bus timing emulation
         // - FastMC68EC000: advanced bus timing emulation on the SH2 and SCSP sides, probably
         // - StallVDP1OnVRAMWrites: advanced bus timing emulation plus accurate VDP1 timings
         // - RelaxedVDP2BitmapCPAccessChecks: in some cases, SCU DMA timings; generally speaking, advanced bus timings

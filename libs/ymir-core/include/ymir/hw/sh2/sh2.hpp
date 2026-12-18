@@ -815,6 +815,15 @@ private:
     template <bool emulateCache>
     uint64 AccessCyclesRMWByte(uint32 address);
 
+    // Computes the basic cost of a single CS0 access.
+    template <mem_primitive T>
+    uint64 CS0AccessCycles(uint32 address);
+
+    // Computes the basic cost of a single CS1/CS2 access.
+    uint64 CS12AccessCycles(uint32 address);
+
+    // CS3 reads take 8 cycles and writes take 4 cycles in the standard Saturn configuration.
+
     // -------------------------------------------------------------------------
     // On-chip peripherals
 
