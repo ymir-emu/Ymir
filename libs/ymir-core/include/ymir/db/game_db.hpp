@@ -45,14 +45,13 @@ struct GameInfo {
 
 #define BIT(x) 1ull << x##ull
         ForceSH2Cache = BIT(3),                   ///< SH-2 cache emulation required for the game to work
-        FastBusTimings = BIT(4),                  ///< Fast bus timings required to fix stability issues
-        FastMC68EC000 = BIT(5),                   ///< Overclocked MC68EC000 required to fix stability issues
-        StallVDP1OnVRAMWrites = BIT(6),           ///< Stall/slow down VDP1 drawing on VDP1 VRAM writes
-        SlowVDP1 = BIT(7),                        ///< Slow down VDP1 processing overall
-        RelaxedVDP2BitmapCPAccessChecks = BIT(8), ///< Allow bitmap CP accesses during SH2 cycles
-        SkipEmptyVDP1Table = BIT(9),              ///< Skip VDP1 command processing if the top of the table is empty
-        VirtuaGunJitter = BIT(10),                ///< Add a bit of jitter to Virtua Gun coordinates
-        StallMSH2OnSSH2Start = BIT(11),           ///< Stall master SH-2 when starting slave SH-2
+        FastMC68EC000 = BIT(4),                   ///< Overclocked MC68EC000 required to fix stability issues
+        StallVDP1OnVRAMWrites = BIT(5),           ///< Stall/slow down VDP1 drawing on VDP1 VRAM writes
+        SlowVDP1 = BIT(6),                        ///< Slow down VDP1 processing overall
+        RelaxedVDP2BitmapCPAccessChecks = BIT(7), ///< Allow bitmap CP accesses during SH2 cycles
+        SkipEmptyVDP1Table = BIT(8),              ///< Skip VDP1 command processing if the top of the table is empty
+        VirtuaGunJitter = BIT(9),                 ///< Add a bit of jitter to Virtua Gun coordinates
+        StallMSH2OnSSH2Start = BIT(10),           ///< Stall master SH-2 when starting slave SH-2
 #undef BIT
 
         // Proper fixes for each flag:
