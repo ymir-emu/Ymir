@@ -10,6 +10,8 @@ Uses save state file version 18.
 
 ### Fixes
 
+- GameDB: Stall VDP1 drawing on VRAM writes in Tokimeki Memorial - Forever with You to fix glitched sprites during intro animation.
+
 
 ## Version 0.4.3
 
