@@ -50,13 +50,9 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-1238G", {.flags = Cart_DRAM32Mbit}}, // Marvel Super Heroes vs. Street Fighter (Japan)
     {"T-1230G", {.flags = Cart_DRAM32Mbit}}, // Pocket Fighter (Japan)
     {"T-1246G", {.flags = Cart_DRAM32Mbit}}, // Street Fighter Zero 3 (Japan)
-    {"T-1229G", {.flags = Cart_DRAM32Mbit | FastBusTimings | FastMC68EC000}}, // Vampire Savior (Japan) -- freeze after Capcom logo [FastBusTimings]; freeze after Now Loading screen [FastMC68EC000]
-    {"6106881", {.flags = Cart_DRAM32Mbit | FastBusTimings | FastMC68EC000}}, // Vampire Savior (Japan) (Demo) -- freeze after Capcom logo [FastBusTimings]; freeze after Now Loading screen [FastMC68EC000]
-    {"T-1226G", {.flags = Cart_DRAM32Mbit | FastBusTimings}}, // X-Men vs. Street Fighter (Japan) -- boot back to BIOS after Capcom logo [FastBusTimings]
-
-    {"T-1221H",  {.flags = FastBusTimings}}, // Resident Evil (USA) -- freeze on title screen
-    {"MK-81092", {.flags = FastBusTimings}}, // Resident Evil (Europe) -- freeze on title screen
-    {"T-1219G",  {.flags = FastBusTimings}}, // Bio Hazard (Japan) -- freeze on title screen
+    {"T-1229G", {.flags = Cart_DRAM32Mbit | FastMC68EC000}}, // Vampire Savior (Japan) -- freeze after Now Loading screen [FastMC68EC000]
+    {"6106881", {.flags = Cart_DRAM32Mbit | FastMC68EC000}}, // Vampire Savior (Japan) (Demo) -- freeze after Now Loading screen [FastMC68EC000]
+    {"T-1226G", {.flags = Cart_DRAM32Mbit}}, // X-Men vs. Street Fighter (Japan)
 
     {"T-16804G", {.flags = Cart_BackupRAM, .cartReason = "Required for saving games"}},   // Dezaemon 2 (Japan)
     {"GS-9197",  {.flags = Cart_BackupRAM, .cartReason = "Required for saving replays"}}, // Sega Ages - Galaxy Force II (Japan)
@@ -90,9 +86,6 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     //{"T-10621G",   {.flags = ForceSH2Cache}}, // Soviet Strike (Japan) -- flickering VDP1 graphics
     {"T-7001H-50", {.flags = ForceSH2Cache}}, // Spot Goes to Hollywood (Europe) -- glitched sprites due to poorly timed SCU DMA
     {"T-10301G",   {.flags = ForceSH2Cache}}, // Steamgear Mash (Japan) -- partially flickering sprites
-
-    //{"MK-81804", {.flags = FastBusTimings}}, // Deep Fear (Europe, USA) -- freeze after the "April Fools!" voice line
-    //{"GS-9189",  {.flags = FastBusTimings}}, // Deep Fear (Japan) -- freeze after the "April Fools!" voice line
 
     //{"T-7029H-50", {.flags = StallVDP1OnVRAMWrites}}, // Mega Man X3 (Europe) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
     //{"T-1210G",    {.flags = StallVDP1OnVRAMWrites}}, // Rockman X3 (Japan) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
