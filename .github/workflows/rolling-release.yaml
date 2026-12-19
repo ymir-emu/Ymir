@@ -1,0 +1,98 @@
+name: Rolling release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      trigger-screenshotter:
+        description: "Trigger the screenshotter job"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  actions: read
+  packages: write
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'ymir-emu/Ymir' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    name: Publish rolling release
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      build-version: ${{ steps.release.outputs.build-version }}
+      project-version: ${{ steps.release.outputs.project-version }}
+      build-timestamp: ${{ steps.release.outputs.build-timestamp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            CMakeLists.txt
+            .github/workflows/release-notes-rolling.md
+          sparse-checkout-cone-mode: false
+
+      - name: Create release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=${GITHUB_SHA::8}
+          tag="rolling-$sha"
+          # Use the original build timestamp on reruns.
+          timestamp=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          version=$(sed -nr 's/project\(Ymir\s+VERSION\s+(\S+)\)/\1/p' CMakeLists.txt)
+          version="v$version-dev+$sha"
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build-version=$sha" >> "$GITHUB_OUTPUT"
+          echo "project-version=${version//+/_}" >> "$GITHUB_OUTPUT"
+          echo "build-timestamp=$timestamp" >> "$GITHUB_OUTPUT"
+
+          if gh release view "$tag" > /dev/null; then
+            exit 0
+          fi
+
+          sed "s/@COMMIT@/$GITHUB_SHA/g" .github/workflows/release-notes-rolling.md > release-notes.md
+          echo "<!-- Auto-generated section. Do not delete this! -->" >> release-notes.md
+          echo "<!-- @@ Version-String [$version] @@ -->" >> release-notes.md
+          echo "<!-- @@ Build-Timestamp [$timestamp] @@ -->" >> release-notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Ymir $version" --notes-file release-notes.md
+
+  build-windows:
+    needs: [release]
+    uses: ./.github/workflows/build-windows.yaml
+    with: &build-inputs
+      dev-build: true
+      debug-symbols: true
+      build-version: ${{ needs.release.outputs.build-version }}
+      project-version: ${{ needs.release.outputs.project-version }}
+      build-timestamp: ${{ needs.release.outputs.build-timestamp }}
+      release-tag: ${{ needs.release.outputs.tag }}
+
+  build-linux:
+    needs: [release]
+    uses: ./.github/workflows/build-linux.yaml
+    with: *build-inputs
+
+  build-macos:
+    needs: [release]
+    uses: ./.github/workflows/build-macos.yaml
+    with: *build-inputs
+
+  trigger-screenshotter:
+    permissions:
+      contents: read
+    uses: ymir-emu/Ymir/.github/workflows/screenshotter.yaml@main
+    name: Trigger screenshotter job
+    needs: [build-windows, build-linux, build-macos]
+    if: github.event_name == 'push' || inputs.trigger-screenshotter
+    secrets:
+      YMIR_SCREENSHOTTER_SECRET: ${{ secrets.YMIR_SCREENSHOTTER_SECRET }}

@@ -8,7 +8,7 @@
 
 namespace app {
 
-enum class ReleaseChannel { Stable, Nightly };
+enum class ReleaseChannel { Stable, Rolling };
 enum class UpdateCheckMode { Offline, Online, OnlineNoCache };
 
 struct UpdateInfo {
