@@ -308,7 +308,7 @@ void AboutWindow::DrawAboutTab() {
         ImGui::TextUnformatted(fmt::format("Built at {}", localBuildTime).c_str());
     }
 #endif
-    if constexpr (ymir::version::is_nightly_build) {
+    if constexpr (ymir::version::is_rolling_build) {
         ImGui::TextUnformatted("Rolling release channel.");
     } else if constexpr (ymir::version::is_stable_build) {
         ImGui::TextUnformatted("Stable release channel.");

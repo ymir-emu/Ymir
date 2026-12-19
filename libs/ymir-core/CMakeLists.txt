@@ -636,7 +636,7 @@ target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PATCH=${Ymir_VERSION_PA
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PRERELEASE="${Ymir_VERSION_PRERELEASE}")
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_BUILD="${Ymir_VERSION_BUILD}")
 target_compile_definitions(ymir-core PUBLIC Ymir_DEV_BUILD=$<BOOL:${Ymir_DEV_BUILD}>)
-target_compile_definitions(ymir-core PUBLIC Ymir_NIGHTLY_BUILD=$<BOOL:${Ymir_NIGHTLY_BUILD}>)
+target_compile_definitions(ymir-core PUBLIC Ymir_ROLLING_BUILD=$<BOOL:${Ymir_ROLLING_BUILD}>)
 target_compile_definitions(ymir-core PUBLIC Ymir_STABLE_BUILD=$<BOOL:${Ymir_STABLE_BUILD}>)
 target_compile_definitions(ymir-core PUBLIC Ymir_LOCAL_BUILD=$<BOOL:${Ymir_LOCAL_BUILD}>)
 if (DEFINED Ymir_BUILD_TIMESTAMP AND NOT Ymir_BUILD_TIMESTAMP STREQUAL "")

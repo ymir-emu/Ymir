@@ -14,7 +14,7 @@
 namespace ymir::savestate {
 
 // Current save state format version.
-// Increment once per release (including nightly builds!) if there are any changes to the serializers.
+// Increment once per release (including rolling builds!) if there are any changes to the serializers.
 // If multiple versions are introduced in a single release, include the last commit hash of a version.
 // Remember to document every change!
 // Versions:

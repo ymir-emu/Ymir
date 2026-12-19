@@ -24,10 +24,9 @@ on:
       build-timestamp:
         required: true
         type: string
-
-permissions:
-  packages: write
-  contents: read
+      release-tag:
+        required: false
+        type: string
 
 env:
   USERNAME: ymir-emu
@@ -92,6 +91,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Set reusable strings
@@ -130,8 +130,8 @@ jobs:
 
       - name: Configure CMake
         env:
-          VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg_cache,readwrite'
-          VULKAN_SDK: '/home/runner/vulkan-sdk/${{ env.VULKAN_SDK_VERSION }}/${{ matrix.arch.vulkan_arch }}'
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_cache,readwrite"
+          VULKAN_SDK: "/home/runner/vulkan-sdk/${{ env.VULKAN_SDK_VERSION }}/${{ matrix.arch.vulkan_arch }}"
         run: >
           cmake -B ${{ steps.strings.outputs.build-output-dir }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
@@ -167,6 +167,7 @@ jobs:
       - name: Get gamecontrollerdb.txt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: mdqinc/SDL_GameControllerDB
           sparse-checkout: |
             gamecontrollerdb.txt
@@ -195,6 +196,15 @@ jobs:
           cp -f ${{ github.workspace }}/gcdb/LICENSE              licenses/SDL_GameControllerDB-LICENSE
           cp -f ${{ github.workspace }}/gcdb/gamecontrollerdb.txt gamecontrollerdb.txt
           tar cJvfh ${{ steps.strings.outputs.ymir-artifact-name }}.tar.xz README.md CHANGELOG.md TROUBLESHOOTING.md gamecontrollerdb.txt licenses/ -C build/apps/ymir-sdl3 ymir-sdl3
+
+      - name: Upload release asset
+        if: inputs.release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release-tag }}
+          ASSET: ${{ steps.strings.outputs.ymir-artifact-name }}.tar.xz
+        run: gh release upload "$TAG" "$ASSET" --clobber
 
       - name: Upload Ymir artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -105,7 +105,7 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
                 }
 
                 // On rolling builds, a stable release of the same version as the current version is always newer
-                if constexpr (ymir::version::is_nightly_build) {
+                if constexpr (ymir::version::is_rolling_build) {
                     return stableResult.updateInfo.version == currVersion;
                 }
 
@@ -137,7 +137,7 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
                         return true;
                     }
 
-                    if constexpr (ymir::version::is_nightly_build) {
+                    if constexpr (ymir::version::is_rolling_build) {
                         // Current version is a rolling build
                         if (semver::detail::compare_parsed(rollingResult.updateInfo.version, currVersion) < 0) {
                             return false;

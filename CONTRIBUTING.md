@@ -9,7 +9,7 @@ The sections below explain how each of them work.
 
 ## Reporting bugs
 
-Before reporting bugs, make sure you also test the [latest nightly build](https://github.com/ymir-emu/Ymir/releases/tag/latest-nightly) -- there's a chance the bug might've been already fixed.
+Before reporting bugs, make sure you also test the [latest rolling build](https://github.com/ymir-emu/Ymir/releases) -- there's a chance the bug might've been already fixed.
 Also refer to the [troubleshooting guide](TROUBLESHOOTING.md) for further instructions that might solve the issue.
 
 Make sure to test the game with the recommended or accurate presets -- go to **Settings > Tweaks** and click the **Recommended** or **Best compatibility/accuracy** buttons in all sections. Specifically:
@@ -27,7 +27,7 @@ If the bug persists, check that it hasn't already been reported by searching thr
 - Expected vs. actual behavior, with screenshots/videos if applicable
 - If the error occurs at a late stage in the game, provide a save/backup file and instructions to reach the point
   - Save states can be provided for difficult to execute actions such as complex fighting game combos
-    - If you provide a save state from a nightly build, you must include the emulator version used to generate it
+    - If you provide a save state from a rolling build, you must include the emulator version used to generate it
 
 Additional information you can provide that might help identify the issue faster:
 - Emulation settings/tweaks (open **Settings > Tweaks** and click **Copy to clipboard**)

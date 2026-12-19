@@ -24,10 +24,9 @@ on:
       build-timestamp:
         required: true
         type: string
-
-permissions:
-  packages: write
-  contents: read
+      release-tag:
+        required: false
+        type: string
 
 env:
   USERNAME: ymir-emu
@@ -91,6 +90,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Set reusable strings
@@ -121,7 +121,7 @@ jobs:
 
       - name: Configure CMake
         env:
-          VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg_cache,readwrite'
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_cache,readwrite"
           CXX: ${{ matrix.cpp_compiler }}
           CC: ${{ matrix.c_compiler }}
         run: >
@@ -163,6 +163,7 @@ jobs:
       - name: Get gamecontrollerdb.txt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: mdqinc/SDL_GameControllerDB
           sparse-checkout: |
             gamecontrollerdb.txt
@@ -208,6 +209,15 @@ jobs:
           $items += "dxc\bin\${{ matrix.arch.dxc_arch }}\dxcompiler.dll"
           $items += "dxc\bin\${{ matrix.arch.dxc_arch }}\dxil.dll"
           Compress-Archive -Path $items -DestinationPath "${{ steps.strings.outputs.ymir-artifact-name }}.zip"
+
+      - name: Upload release asset
+        if: inputs.release-tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release-tag }}
+          ASSET: ${{ steps.strings.outputs.ymir-artifact-name }}.zip
+        run: gh release upload "$TAG" "$ASSET" --clobber
 
       - name: Upload Ymir artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

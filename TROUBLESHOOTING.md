@@ -1,6 +1,6 @@
 # Troubleshooting
 
-First and most important: make sure you're using the [latest version](https://github.com/ymir-emu/Ymir/releases/latest) or give the [nightly build](https://github.com/ymir-emu/Ymir/releases/latest-nightly) a try. There's a good chance your issue has already been solved in a recent update.
+First and most important: make sure you're using the [latest version](https://github.com/ymir-emu/Ymir/releases/latest) or give the [rolling builds](https://github.com/ymir-emu/Ymir/releases) a try. There's a good chance your issue has already been solved in a recent update.
 
 Also check for [open issues](https://github.com/ymir-emu/Ymir/issues) on the GitHub repository. Use the search bar! Remove the `state:open` to also list closed issues -- those may include tips and hints that could help fix your problem.
 
@@ -136,7 +136,7 @@ If the emulator is crashing early:
 If you get the "fatal error" popup, you encountered a critical bug in the application. The best course of action is to collect a memory dump which can pinpoint the exact piece of code that caused the problem.
 
 > [!IMPORTANT]
-> To collect a memory dump, you **must use a nightly build** as they include debug symbols needed to make these dumps useful.
+> To collect a memory dump, you **must use a rolling build** as they include debug symbols needed to make these dumps useful.
 >
 > While sharing the dump, **mention the full Ymir version string** (copied from the Help > About window) and **whether you're using the SSE2, AVX2 or ARM64/NEON version**.
 >
@@ -148,7 +148,7 @@ Follow these steps to collect and share a minidump:
 1. Download ProcDump: https://learn.microsoft.com/en-us/sysinternals/downloads/procdump.
 2. Open a Command Prompt window (cmd.exe), navigate to the folder where you downloaded ProcDump (`cd <path-to-folder>`) and run `procdump ymir-sdl3.exe`.
 3. Open the folder from which you ran the command (you can run `start .` from the Command Prompt to open an Explorer window on that directory). There should be a file named `ymir-sdl3.exe_<date>_<time>.dmp`. Compress that and share it. This file contains a minimal dump of the program which can be used by developers to figure out where exactly the emulator crashed.
-   - For developers: the PDBs can be found attached to the [nightly release workflow](https://github.com/ymir-emu/Ymir/actions/workflows/nightly-release.yaml).
+   - For developers: the PDBs can be found attached to the [rolling release workflow](https://github.com/ymir-emu/Ymir/actions/workflows/rolling-release.yaml).
 
 ### Linux, macOS, FreeBSD
 
