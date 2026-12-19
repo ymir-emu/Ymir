@@ -309,7 +309,7 @@ void AboutWindow::DrawAboutTab() {
     }
 #endif
     if constexpr (ymir::version::is_nightly_build) {
-        ImGui::TextUnformatted("Nightly release channel.");
+        ImGui::TextUnformatted("Rolling release channel.");
     } else if constexpr (ymir::version::is_stable_build) {
         ImGui::TextUnformatted("Stable release channel.");
     } else if constexpr (ymir::version::is_local_build) {

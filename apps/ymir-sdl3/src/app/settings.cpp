@@ -1033,7 +1033,7 @@ void Settings::ResetToDefaults() {
     general.startPaused = false;
 
     general.checkForUpdates = false;
-    general.includeNightlyBuilds = false;
+    general.includeRollingBuilds = false;
     general.enableDiscordPresence = false;
 
     gui.overrideUIScale = false;
@@ -1238,7 +1238,7 @@ SettingsLoadResult Settings::Load(const std::filesystem::path &path) {
         Parse(tblGeneral, "UnpauseOnDiscLoadd", general.unpauseOnDiscLoad);
         Parse(tblGeneral, "StartPaused", general.startPaused);
         Parse(tblGeneral, "CheckForUpdates", general.checkForUpdates);
-        Parse(tblGeneral, "IncludeNightlyBuilds", general.includeNightlyBuilds);
+        Parse(tblGeneral, "IncludeRollingBuilds", general.includeRollingBuilds);
         Parse(tblGeneral, "EnableDiscordPresence", general.enableDiscordPresence);
 
         general.screenshotScale = std::clamp(general.screenshotScale, 1, 4);
@@ -1887,7 +1887,7 @@ SettingsSaveResult Settings::Save() {
             {"UnpauseOnDiscLoad", general.unpauseOnDiscLoad},
             {"StartPaused", general.startPaused},
             {"CheckForUpdates", general.checkForUpdates},
-            {"IncludeNightlyBuilds", general.includeNightlyBuilds},
+            {"IncludeRollingBuilds", general.includeRollingBuilds},
             {"EnableDiscordPresence", general.enableDiscordPresence},
 
             {"PathOverrides", toml::table{{
