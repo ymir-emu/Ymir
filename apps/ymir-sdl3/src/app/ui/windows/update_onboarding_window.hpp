@@ -14,7 +14,7 @@ protected:
 
 private:
     bool m_checkForUpdates = false;
-    bool m_includeNightlyBuilds = false;
+    bool m_includeRollingBuilds = false;
 };
 
 } // namespace app::ui

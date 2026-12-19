@@ -40,10 +40,10 @@ void UpdateOnboardingWindow::DrawContents() {
     widgets::ExplanationTooltip(
         "Ymir will check for updates whenever it is launched, and notify you if a new version is available.\n"
         "Upon accepting, Ymir will immediately check for updates if this option is enabled.");
-    ImGui::Checkbox("Update to nightly builds", &m_includeNightlyBuilds);
+    ImGui::Checkbox("Update to rolling builds", &m_includeRollingBuilds);
     widgets::ExplanationTooltip(
-        "Whenever Ymir checks for updates, it will also consider nightly builds.\n"
-        "Nightly builds include the latest features and bug fixes, but are work-in-progress and may contain bugs");
+        "Whenever Ymir checks for updates, it will also consider rolling builds.\n"
+        "Rolling builds include the latest features and bug fixes, but are work-in-progress and may contain bugs");
 
     ImGui::NewLine();
     ImGui::TextUnformatted("Choose Accept to apply these settings or Decide later to close this window now.\n"
@@ -60,7 +60,7 @@ void UpdateOnboardingWindow::DrawContents() {
 
         auto &settings = m_context.serviceLocator.GetRequired<Settings>();
         settings.general.checkForUpdates = m_checkForUpdates;
-        settings.general.includeNightlyBuilds = m_includeNightlyBuilds;
+        settings.general.includeRollingBuilds = m_includeRollingBuilds;
         if (m_checkForUpdates) {
             m_context.EnqueueEvent(events::gui::CheckForUpdates());
         }
