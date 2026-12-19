@@ -998,7 +998,10 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
         [[fallthrough]];
     case 0b001: [[fallthrough]];
     case 0b101: // cache-through
-    {
+        if constexpr (write) {
+            // TODO: send to write buffer; assuming it always succeeds
+            return 1u;
+        }
         address &= 0x7FF'FFFF;
         if (address <= 0x1FF'FFFF) {
             return CS0AccessCycles<T>(address);
@@ -1007,7 +1010,6 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
             return CS12AccessCycles(address);
         }
         return write ? 4u : 8u;
-    }
     case 0b010: return 1u;       // associative purge
     case 0b011: return 1u;       // cache address array
     case 0b100: [[fallthrough]]; // cache data array
