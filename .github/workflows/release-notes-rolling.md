@@ -1,12 +1,12 @@
-This is a nightly release built from the latest commit. Before you use these builds, **make sure to backup your data, especially the save states!**
+This is a rolling release built from the latest commit. Before you use these builds, **make sure to backup your data, especially the save states!**
 
 Save states are constantly evolving and are only guaranteed to be compatible on stable (numbered) releases.
-The file format may be changed without notice, so be careful when using save states from nightly releases.
+The file format may be changed without notice, so be careful when using save states from rolling releases.
 
-You can find the changelog for this build [here](https://github.com/ymir-emu/Ymir/blob/latest-nightly/CHANGELOG.md).
+You can find the changelog for this build [here](https://github.com/ymir-emu/Ymir/blob/@COMMIT@/CHANGELOG.md).
 
 > [!NOTE]
-> Nightly builds include experimental and in-development features that may not work properly.
+> Rolling builds include experimental and in-development features that may not work properly.
 > When reporting issues, make sure to include the version number (Help > About > Copy version).
 
 > [!IMPORTANT]

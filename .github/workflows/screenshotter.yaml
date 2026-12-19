@@ -5,6 +5,8 @@ on:
     secrets:
       YMIR_SCREENSHOTTER_SECRET:
         required: true
+  schedule:
+    - cron: '11 3 * * *'
   workflow_dispatch:
 
 jobs:
