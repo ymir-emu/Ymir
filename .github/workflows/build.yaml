@@ -118,6 +118,11 @@ jobs:
             cpp_compiler: clang
 
     steps:
+      - name: Get runner image version
+        id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
       # Set up MASM for lzma
       - name: Set up MASM
         uses: glslang/setup-masm@bd171b9b0a619ff6237c164fab5fb920cc579889 # v1.4
@@ -163,7 +168,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: windows-${{ matrix.arch.name }}-vcpkg-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+          key: windows-${{ matrix.arch.name }}-vcpkg-${{ steps.image.outputs.version }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
           restore-keys: |
             windows-${{ matrix.arch.name }}-vcpkg-
 
@@ -305,6 +310,11 @@ jobs:
             cpp_compiler: "clang++-18"
 
     steps:
+      - name: Get runner image version
+        id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
       - name: Cache Vulkan SDK with DXC build (AArch64)
         id: cache-dxc
         if: matrix.arch.name == 'AArch64-NEON'
@@ -364,7 +374,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: linux-${{ matrix.arch.name }}-vcpkg-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+          key: linux-${{ matrix.arch.name }}-vcpkg-${{ steps.image.outputs.version }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
           restore-keys: |
             linux-${{ matrix.arch.name }}-vcpkg-
 
@@ -468,6 +478,11 @@ jobs:
           #  isa_name: "'x86_64;arm64'"
 
     steps:
+      - name: Get runner image version
+        id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
       - name: Set up Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
         with:
@@ -495,7 +510,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: macos-${{ matrix.arch.name }}-vcpkg-${{ env.ImageVersion }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+          key: macos-${{ matrix.arch.name }}-vcpkg-${{ steps.image.outputs.version }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
           restore-keys: |
             macos-${{ matrix.arch.name }}-vcpkg-
 
