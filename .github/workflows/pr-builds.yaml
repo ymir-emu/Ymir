@@ -31,7 +31,7 @@ jobs:
         run: echo "short-sha=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
 
   build-all:
-    uses: ymir-emu/Ymir/.github/workflows/build.yaml@main
+    uses: ./.github/workflows/build.yaml
     name: Build
     needs: [commit-sha]
     with:

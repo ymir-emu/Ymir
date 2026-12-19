@@ -1,0 +1,171 @@
+name: Build macOS
+
+on:
+  workflow_call:
+    inputs:
+      dev-build:
+        required: true
+        type: boolean
+      debug-symbols:
+        required: false
+        default: false
+        type: boolean
+      build-version:
+        required: false
+        default: ""
+        type: string
+      prerelease-version:
+        required: false
+        default: ""
+        type: string
+      project-version:
+        required: true
+        type: string
+      build-timestamp:
+        required: true
+        type: string
+
+permissions:
+  packages: write
+  contents: read
+
+env:
+  USERNAME: ymir-emu
+  VCPKG_EXE: ${{ github.workspace }}/vcpkg/vcpkg
+  VULKAN_SDK_VERSION: "1.4.357.0"
+
+jobs:
+  build-macos:
+    name: macos-${{ matrix.arch.name }}
+    runs-on: macos-latest
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        build_type:
+          - ${{ inputs.debug-symbols && 'RelWithDebInfo' || 'Release' }}
+        arch:
+          - name: "x64"
+            isa_name: "x86_64"
+            triplet_arch: "x64"
+            enable_avx2_option: "ON"
+          - name: "arm64"
+            isa_name: "arm64"
+            triplet_arch: "arm64"
+            enable_avx2_option: "OFF"
+          # Disabled because vcpkg doesn't support universal binaries
+          # See https://github.com/microsoft/vcpkg/discussions/19454
+          #- name: "universal"
+          #  isa_name: "'x86_64;arm64'"
+
+    steps:
+      - name: Set up Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
+        with:
+          vulkan_version: ${{ env.VULKAN_SDK_VERSION }}
+          cache: true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Set reusable strings
+        id: strings
+        shell: bash
+        run: |
+          export BUILD_VERSION=${{ inputs.project-version }}
+          echo "build-output-dir=${{ github.workspace }}/build" >> "$GITHUB_OUTPUT"
+          echo "ymir-artifact-name=ymir-macos-${{ matrix.arch.name }}-${BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Bootstrap vcpkg
+        shell: bash
+        run: ${{ github.workspace }}/vcpkg/bootstrap-vcpkg.sh
+
+      - name: Cache vcpkg
+        id: cache-vcpkg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: macos-${{ matrix.arch.name }}-vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+
+      - name: Configure CMake
+        env:
+          VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg_cache,readwrite'
+        run: >
+          cmake -B ${{ steps.strings.outputs.build-output-dir }}
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake
+          -DBUILD_SHARED_LIBS=OFF
+          -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch.isa_name }}
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.arch.triplet_arch }}-osx12
+          -DYmir_AVX2=${{ matrix.arch.enable_avx2_option }}
+          -DYmir_ENABLE_IPO=ON
+          -DYmir_ENABLE_DEVLOG=OFF
+          -DYmir_ENABLE_IMGUI_DEMO=OFF
+          -DYmir_ENABLE_UPDATE_CHECKS=ON
+          -DYmir_ENABLE_SANDBOX=OFF
+          -DYmir_ENABLE_YMDASM=OFF
+          -DYmir_EXTRA_INLINING=ON
+          -DYmir_ENABLE_TESTS=OFF
+          -DYmir_VERSION_PRERELEASE=${{ inputs.prerelease-version }}
+          -DYmir_VERSION_BUILD=${{ inputs.build-version }}
+          -DYmir_BUILD_TIMESTAMP=${{ inputs.build-timestamp }}
+          -DYmir_DEV_BUILD=${{ inputs.dev-build && 'ON' || 'OFF' }}
+          -DYmir_LIBRARY_ONLY=OFF
+          -S ${{ github.workspace }}
+          -G Ninja
+
+      - name: Build
+        run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --parallel
+
+      ## FIXME: Catch2 integration still isn't working
+      #- name: Test
+      #  working-directory: ${{ steps.strings.outputs.build-output-dir }}
+      #  run: ctest --build-config ${{ matrix.build_type }}
+
+      - name: Get gamecontrollerdb.txt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: mdqinc/SDL_GameControllerDB
+          sparse-checkout: |
+            gamecontrollerdb.txt
+            LICENSE
+          sparse-checkout-cone-mode: false
+          path: gcdb
+
+      - name: Package artifacts
+        run: |
+          mkdir licenses
+          find "${{ steps.strings.outputs.build-output-dir }}/vcpkg_installed" -type f -path "*/share/*/copyright" | while read -r file; do
+            port=$(basename "$(dirname "$file")")
+            cp "$file" "licenses/${port}-LICENSE.txt"
+          done
+          cp -Rf apps/ymir-sdl3/res/licenses/*                    ./licenses/
+          cp -f vendor/concurrentqueue/concurrentqueue/LICENSE.md licenses/concurrentqueue-LICENSE.md
+          cp -f vendor/dr_libs/LICENSE                            licenses/dr_libs-LICENSE
+          cp -f vendor/imgui/imgui/LICENSE.txt                    licenses/imgui-LICENSE.txt
+          cp -f vendor/libchdr/libchdr/LICENSE.txt                licenses/libchdr-LICENSE.txt
+          cp -f vendor/libchdr/libchdr/deps/lzma-26.02/LICENSE    licenses/lzma-LICENSE
+          cp -f vendor/lz4/lz4/lib/LICENSE                        licenses/lz4-LICENSE
+          cp -f vendor/mio/LICENSE                                licenses/mio-LICENSE
+          cp -f vendor/stb/stb/LICENSE                            licenses/stb-LICENSE
+          cp -f vendor/xxHash/xxHash/LICENSE                      licenses/xxHash-LICENSE
+          cp -f LICENSE                                           licenses/Ymir-LICENSE
+          cp -f ${{ github.workspace }}/gcdb/LICENSE              licenses/SDL_GameControllerDB-LICENSE
+          cp -f ${{ github.workspace }}/gcdb/gamecontrollerdb.txt gamecontrollerdb.txt
+          zip -r ${{ github.workspace }}/${{ steps.strings.outputs.ymir-artifact-name }}.zip licenses README.md CHANGELOG.md TROUBLESHOOTING.md gamecontrollerdb.txt
+          cd ${{ github.workspace }}/build/apps/ymir-sdl3/
+          target="$(readlink -f ymir-sdl3.app/Contents/MacOS/ymir-sdl3)"
+          rm ymir-sdl3.app/Contents/MacOS/ymir-sdl3
+          mv "$target" ymir-sdl3.app/Contents/MacOS/ymir-sdl3
+          codesign --force --deep --sign - ymir-sdl3.app
+          zip -r ${{ github.workspace }}/${{ steps.strings.outputs.ymir-artifact-name }}.zip ymir-sdl3.app
+
+      - name: Upload Ymir artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.strings.outputs.ymir-artifact-name }}
+          path: ${{ steps.strings.outputs.ymir-artifact-name }}.zip
+          retention-days: 90
