@@ -1,0 +1,232 @@
+name: Build Windows
+
+on:
+  workflow_call:
+    inputs:
+      dev-build:
+        required: true
+        type: boolean
+      debug-symbols:
+        required: false
+        default: false
+        type: boolean
+      build-version:
+        required: false
+        default: ""
+        type: string
+      prerelease-version:
+        required: false
+        default: ""
+        type: string
+      project-version:
+        required: true
+        type: string
+      build-timestamp:
+        required: true
+        type: string
+
+permissions:
+  packages: write
+  contents: read
+
+env:
+  USERNAME: ymir-emu
+  VCPKG_EXE: ${{ github.workspace }}/vcpkg/vcpkg
+  VULKAN_SDK_VERSION: "1.4.357.0"
+
+jobs:
+  build-windows:
+    name: windows-${{ matrix.c_compiler }}-${{ matrix.arch.name }}
+    runs-on: ${{ matrix.arch.runner }}
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        build_type:
+          - ${{ inputs.debug-symbols && 'RelWithDebInfo' || 'Release' }}
+        # Notes about compilers:
+        # - MSVC (cl) produces much slower code and takes a long time to complete the LTO step
+        c_compiler: [clang] # [clang, cl]
+        arch:
+          - name: "x86_64-SSE2"
+            enable_avx2_option: "OFF"
+            runner: windows-2025
+            target: x64
+            vcpkg_triplet: x64-win-llvm-static-md
+            dxc_arch: x64
+          - name: "x86_64-AVX2"
+            enable_avx2_option: "ON"
+            runner: windows-2025
+            target: x64
+            vcpkg_triplet: x64-win-llvm-avx2-static-md
+            dxc_arch: x64
+          - name: "ARM64"
+            enable_avx2_option: "OFF"
+            runner: windows-11-arm
+            target: arm64
+            vcpkg_triplet: arm64-windows
+            dxc_arch: arm64
+        include:
+          - c_compiler: clang
+            cpp_compiler: clang
+
+    steps:
+      - name: Get runner image version
+        id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      # Set up MASM for lzma
+      - name: Set up MASM
+        uses: glslang/setup-masm@bd171b9b0a619ff6237c164fab5fb920cc579889 # v1.4
+
+      # Fix incompatibility between MSVC STL and LLVM-provided Clang.
+      # The yvals_core.h header enforces a strict STL1000 static assertion requiring
+      # a newer Clang version (22+) than what comes pre-installed on the image (20).
+      - name: Install newer LLVM/Clang
+        if: ${{ matrix.arch.runner == 'windows-2025' }}
+        run: choco install llvm --version=23.1.3 -y
+
+      - name: Set up Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
+        with:
+          vulkan_version: ${{ env.VULKAN_SDK_VERSION }}
+          cache: true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Set reusable strings
+        id: strings
+        shell: bash
+        run: |
+          export BUILD_VERSION=${{ inputs.project-version }}
+          echo "build-output-dir=${{ github.workspace }}/build" >> "$GITHUB_OUTPUT"
+          echo "ymir-artifact-name=ymir-windows-${{ matrix.arch.name }}-${BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "ymir-debug-symbols-name=dbgsym-ymir-windows-${{ matrix.arch.name }}-${BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure MSVC
+        if: ${{ matrix.c_compiler == 'cl' }}
+        uses: TheMrMilchmann/setup-msvc-dev@368ef7d1ee4d1171b31d4a7f67f4d954f903f5a9 # v4.1.0
+        with:
+          arch: ${{ matrix.arch.target }}
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: ${{ github.workspace }}/vcpkg/bootstrap-vcpkg.bat
+
+      - name: Cache vcpkg
+        id: cache-vcpkg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: windows-${{ matrix.arch.name }}-vcpkg-${{ steps.image.outputs.version }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+          restore-keys: |
+            windows-${{ matrix.arch.name }}-vcpkg-
+
+      - name: Configure CMake
+        env:
+          VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg_cache,readwrite'
+          CXX: ${{ matrix.cpp_compiler }}
+          CC: ${{ matrix.c_compiler }}
+        run: >
+          cmake -B ${{ steps.strings.outputs.build-output-dir }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
+          -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.arch.vcpkg_triplet }}
+          -DBUILD_SHARED_LIBS=OFF
+          -DYmir_AVX2=${{ matrix.arch.enable_avx2_option }}
+          -DYmir_ENABLE_IPO=ON
+          -DYmir_ENABLE_DEVLOG=OFF
+          -DYmir_ENABLE_IMGUI_DEMO=OFF
+          -DYmir_ENABLE_UPDATE_CHECKS=ON
+          -DYmir_ENABLE_SANDBOX=OFF
+          -DYmir_ENABLE_YMDASM=OFF
+          -DYmir_ENABLE_TESTS=OFF
+          -DYmir_EXTRA_INLINING=ON
+          -DYmir_VERSION_PRERELEASE=${{ inputs.prerelease-version }}
+          -DYmir_VERSION_BUILD=${{ inputs.build-version }}
+          -DYmir_BUILD_TIMESTAMP=${{ inputs.build-timestamp }}
+          -DYmir_DEV_BUILD=${{ inputs.dev-build && 'ON' || 'OFF' }}
+          -DYmir_LIBRARY_ONLY=OFF
+          -S ${{ github.workspace }}
+          -G Ninja
+
+      - name: Build
+        env:
+          CXX: ${{ matrix.cpp_compiler }}
+          CC: ${{ matrix.c_compiler }}
+        run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ matrix.build_type }} --parallel
+
+      ## FIXME: Catch2 integration still isn't working
+      #- name: Test
+      #  working-directory: ${{ steps.strings.outputs.build-output-dir }}
+      #  run: ctest --build-config ${{ matrix.build_type }}
+
+      - name: Get gamecontrollerdb.txt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: mdqinc/SDL_GameControllerDB
+          sparse-checkout: |
+            gamecontrollerdb.txt
+            LICENSE
+          sparse-checkout-cone-mode: false
+          path: gcdb
+
+      - name: Package Ymir artifact
+        run: |
+          $licensesDir = Join-Path (Get-Location) "licenses"
+          New-Item -ItemType Directory -Force -Path $licensesDir | Out-Null
+          Get-ChildItem -Recurse -Path "${{ steps.strings.outputs.build-output-dir }}\vcpkg_installed" -Filter copyright |
+            ForEach-Object {
+              $port = Split-Path $_.DirectoryName -Leaf
+              $dest = Join-Path $licensesDir "$port-LICENSE.txt"
+              Copy-Item $_.FullName $dest -Force
+            }
+
+          Copy-Item -Path ".\apps\ymir-sdl3\res\licenses\*"                     -Destination "$licensesDir\"  -Recurse
+          Copy-Item -Path ".\vendor\concurrentqueue\concurrentqueue\LICENSE.md" -Destination "$licensesDir\concurrentqueue-LICENSE.md"
+          Copy-Item -Path ".\vendor\dr_libs\LICENSE"                            -Destination "$licensesDir\dr_libs-LICENSE"
+          Copy-Item -Path ".\vendor\imgui\imgui\LICENSE.txt"                    -Destination "$licensesDir\imgui-LICENSE.txt"
+          Copy-Item -Path ".\vendor\libchdr\libchdr\LICENSE.txt"                -Destination "$licensesDir\libchdr-LICENSE.txt"
+          Copy-Item -Path ".\vendor\libchdr\libchdr\deps\lzma-26.02\LICENSE"    -Destination "$licensesDir\lzma-LICENSE"
+          Copy-Item -Path ".\vendor\lz4\lz4\lib\LICENSE"                        -Destination "$licensesDir\lz4-LICENSE"
+          Copy-Item -Path ".\vendor\mio\LICENSE"                                -Destination "$licensesDir\mio-LICENSE"
+          Copy-Item -Path ".\vendor\stb\stb\LICENSE"                            -Destination "$licensesDir\stb-LICENSE"
+          Copy-Item -Path ".\vendor\xxHash\xxHash\LICENSE"                      -Destination "$licensesDir\xxHash-LICENSE"
+          Copy-Item -Path ".\LICENSE"                                           -Destination "$licensesDir\Ymir-LICENSE"
+          Copy-Item -Path "${{ github.workspace }}\gcdb\LICENSE"                -Destination "$licensesDir\SDL_GameControllerDB-LICENSE"
+          Copy-Item -Path "${{ github.workspace }}\gcdb\gamecontrollerdb.txt"   -Destination ".\gamecontrollerdb.txt"
+
+          Invoke-WebRequest -Uri "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip" -OutFile dxc.zip
+          Expand-Archive -Path dxc.zip -DestinationPath .\dxc
+
+          $items = @()
+          $items += "README.md"
+          $items += "CHANGELOG.md"
+          $items += "TROUBLESHOOTING.md"
+          $items += "gamecontrollerdb.txt"
+          $items += "$licensesDir/"
+          $items += "build/apps/ymir-sdl3/ymir-sdl3.exe"
+          $items += "dxc\bin\${{ matrix.arch.dxc_arch }}\dxcompiler.dll"
+          $items += "dxc\bin\${{ matrix.arch.dxc_arch }}\dxil.dll"
+          Compress-Archive -Path $items -DestinationPath "${{ steps.strings.outputs.ymir-artifact-name }}.zip"
+
+      - name: Upload Ymir artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.strings.outputs.ymir-artifact-name }}
+          path: ${{ steps.strings.outputs.ymir-artifact-name }}.zip
+
+      - name: Upload debug symbols
+        if: ${{ inputs.debug-symbols }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.strings.outputs.ymir-debug-symbols-name }}
+          path: |
+            build/apps/ymir-sdl3/ymir-sdl3.exe
+            build/apps/ymir-sdl3/ymir-sdl3.pdb
