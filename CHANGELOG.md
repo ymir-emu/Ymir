@@ -10,7 +10,7 @@ Uses save state file version 18.
 
 ### Fixes
 
-- GameDB: Slow down VDP1 to normal speed and stall VDP1 drawing on VRAM writes in Z to fix pause menu corruption.
+- GameDB: Slow down VDP1 to normal speed and stall VDP1 drawing on VRAM writes in Z to fix pause menu corruption. (#811)
 - GameDB: Stall VDP1 drawing on VRAM writes in Tokimeki Memorial - Forever with You to fix glitched sprites during intro animation.
 
 
