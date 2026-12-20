@@ -763,7 +763,9 @@ private:
     //    110   Data array read/write area      Cache data acessed directly (4 KiB, mirrored)
     //    111   I/O area (on-chip registers)    Cache bypassed
 
-    template <mem_primitive T, bool instrFetch, bool peek, bool emulateCache>
+    enum class FetchType { Code, Data, TAS };
+
+    template <mem_primitive T, FetchType fetchType, bool peek, bool emulateCache>
     T MemRead(uint32 address);
 
     template <mem_primitive T, bool poke, bool debug, bool emulateCache>
@@ -774,7 +776,7 @@ private:
     template <bool emulateCache>
     void RefillPipeline();
 
-    template <bool emulateCache>
+    template <bool emulateCache, bool cacheThrough = false>
     uint8 MemReadByte(uint32 address);
     template <bool emulateCache, bool instrFetch = false>
     uint16 MemReadWord(uint32 address);

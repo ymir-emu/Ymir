@@ -492,7 +492,7 @@ FLATTEN uint64 SH2::Advance(uint64 cycles, uint64 spilloverCycles) {
                     break;
                 }
 
-                const uint16 instr = MemRead<uint16, true, true, emulateCache>(PC);
+                const uint16 instr = MemRead<uint16, FetchType::Code, true, emulateCache>(PC);
                 const auto &mem = DecodeTable::s_instance.mem[instr];
                 if (CheckWatchpoints(mem)) {
                     break;
@@ -646,8 +646,10 @@ void SH2::PostLoadState(const savestate::SH2SaveState &state) {
 // -----------------------------------------------------------------------------
 // Memory accessors
 
-template <mem_primitive T, bool instrFetch, bool peek, bool emulateCache>
+template <mem_primitive T, SH2::FetchType fetchType, bool peek, bool emulateCache>
 T SH2::MemRead(uint32 address) {
+    static constexpr bool instrFetch = fetchType == FetchType::Code;
+    static constexpr bool cacheThrough = fetchType == FetchType::TAS;
     static constexpr uint32 kAddressMask = ~(static_cast<uint32>(sizeof(T)) - 1u);
 
     const uint32 partition = (address >> 29u) & 0b111;
@@ -669,8 +671,8 @@ T SH2::MemRead(uint32 address) {
                 uint32 way = entry.FindWay(address);
 
                 if constexpr (!peek) {
-                    if (!IsValidCacheWay(way)) {
-                        // Cache miss
+                    if (cacheThrough || !IsValidCacheWay(way)) {
+                        // Cache miss or cache-through access (TAS.B)
                         way = m_cache.SelectWay<instrFetch>(address);
                         if (IsValidCacheWay(way)) {
                             // Fill line
@@ -885,22 +887,22 @@ FLATTEN FORCE_INLINE uint16 SH2::FetchInstruction(uint32 address) {
 
 template <bool emulateCache>
 FLATTEN FORCE_INLINE void SH2::RefillPipeline() {
-    m_fetchedOpcodes = MemRead<uint32, true, false, emulateCache>(PC & ~3u);
+    m_fetchedOpcodes = MemRead<uint32, FetchType::Code, false, emulateCache>(PC & ~3u);
 }
 
-template <bool emulateCache>
+template <bool emulateCache, bool cacheThrough>
 FLATTEN FORCE_INLINE uint8 SH2::MemReadByte(uint32 address) {
-    return MemRead<uint8, false, false, emulateCache>(address);
+    return MemRead<uint8, cacheThrough ? FetchType::TAS : FetchType::Data, false, emulateCache>(address);
 }
 
 template <bool emulateCache, bool instrFetch>
 FLATTEN FORCE_INLINE uint16 SH2::MemReadWord(uint32 address) {
-    return MemRead<uint16, instrFetch, false, emulateCache>(address);
+    return MemRead<uint16, instrFetch ? FetchType::Code : FetchType::Data, false, emulateCache>(address);
 }
 
 template <bool emulateCache, bool instrFetch>
 FLATTEN FORCE_INLINE uint32 SH2::MemReadLong(uint32 address) {
-    return MemRead<uint32, instrFetch, false, emulateCache>(address);
+    return MemRead<uint32, instrFetch ? FetchType::Code : FetchType::Data, false, emulateCache>(address);
 }
 
 template <bool debug, bool emulateCache>
@@ -920,22 +922,22 @@ FLATTEN FORCE_INLINE void SH2::MemWriteLong(uint32 address, uint32 value) {
 
 template <bool emulateCache>
 FLATTEN_EX FORCE_INLINE_EX uint16 SH2::PeekInstruction(uint32 address) {
-    return MemRead<uint16, true, true, emulateCache>(address);
+    return MemRead<uint16, FetchType::Code, true, emulateCache>(address);
 }
 
 template <bool emulateCache>
 FLATTEN_EX FORCE_INLINE_EX uint8 SH2::MemPeekByte(uint32 address) {
-    return MemRead<uint8, false, true, emulateCache>(address);
+    return MemRead<uint8, FetchType::Data, true, emulateCache>(address);
 }
 
 template <bool emulateCache>
 FLATTEN_EX FORCE_INLINE_EX uint16 SH2::MemPeekWord(uint32 address) {
-    return MemRead<uint16, false, true, emulateCache>(address);
+    return MemRead<uint16, FetchType::Data, true, emulateCache>(address);
 }
 
 template <bool emulateCache>
 FLATTEN_EX FORCE_INLINE_EX uint32 SH2::MemPeekLong(uint32 address) {
-    return MemRead<uint32, false, true, emulateCache>(address);
+    return MemRead<uint32, FetchType::Data, true, emulateCache>(address);
 }
 
 template <bool emulateCache>
@@ -4496,7 +4498,7 @@ FORCE_INLINE uint64 SH2::TAS(uint16 opcode) {
     const uint32 address = R[rn];
     const uint64 cycles = AccessCyclesRMWByte<emulateCache>(address) + WritebackCycles(rn) + 4;
     // TODO: enable bus lock on this read
-    const uint8 tmp = MemReadByte<false>(address);
+    const uint8 tmp = MemReadByte<false, true>(address);
     SR.T = tmp == 0;
     // TODO: disable bus lock on this write
     MemWriteByte<debug, emulateCache>(address, tmp | 0x80);
