@@ -1028,8 +1028,16 @@ FORCE_INLINE_EX uint64 SH2::AccessCyclesRMWByte(uint32 address) {
     case 0b001: [[fallthrough]]; // cache-through
     case 0b101:                  // cache-through
     {
-        const uint64 readCycles = AccessCycles<uint8, false, emulateCache>(address);
-        return readCycles - 1u;
+        // TAS always fetches from the external bus even if there is a valid line loaded in cache
+        uint64 readCycles;
+        if (address <= 0x1FF'FFFF) {
+            readCycles = CS0AccessCycles<uint8>(address);
+        } else if (address <= 0x5FF'FFFF) {
+            readCycles = CS12AccessCycles(address);
+        } else {
+            readCycles = 8u; // SDRAM read burst
+        }
+        return readCycles + AccessCycles<uint8, true, emulateCache>(address);
     }
     default: // everything else
         return AccessCycles<uint8, false, emulateCache>(address) + AccessCycles<uint8, true, emulateCache>(address);
