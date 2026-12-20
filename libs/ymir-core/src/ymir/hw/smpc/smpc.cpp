@@ -934,6 +934,7 @@ void SMPC::ClockChange(sys::ClockSpeed clockSpeed) {
     m_smpcOps.ClockChangeSoftReset();
     // TODO: clear VDP VRAMs?
     m_smpcOps.DisableSlaveSH2();
+    m_smpcOps.DisableM68K();
     m_smpcOps.RaiseNMI();
     m_smpcOps.SetClockSpeed(clockSpeed);
 }
