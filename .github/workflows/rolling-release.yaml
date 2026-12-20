@@ -55,7 +55,9 @@ jobs:
             exit 0
           fi
 
-          sed "s/@COMMIT@/$GITHUB_SHA/g" .github/workflows/release-notes-rolling.md > release-notes.md
+          sed -e "s/@COMMIT@/$GITHUB_SHA/g" \
+              -e "s/@ACTIONS_RUN_ID@/$GITHUB_RUN_ID/g" \
+              .github/workflows/release-notes-rolling.md > release-notes.md
           echo "<!-- Auto-generated section. Do not delete this! -->" >> release-notes.md
           echo "<!-- @@ Version-String [$version] @@ -->" >> release-notes.md
           echo "<!-- @@ Build-Timestamp [$timestamp] @@ -->" >> release-notes.md

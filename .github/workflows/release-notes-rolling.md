@@ -6,6 +6,11 @@ The file format may be changed without notice, so be careful when using save sta
 You can find the changelog for this build [here](https://github.com/ymir-emu/Ymir/blob/@COMMIT@/CHANGELOG.md).
 
 > [!NOTE]
+> It may take a while for the packages to be published in rolling releases. Please be patient!
+> The build process creates the release first, then uploads packages into it.
+> You can check the build progress [here](https://github.com/ymir-emu/Ymir/actions/runs/@ACTIONS_RUN_ID@).
+
+> [!NOTE]
 > Rolling builds include experimental and in-development features that may not work properly.
 > When reporting issues, make sure to include the version number (Help > About > Copy version).
 
