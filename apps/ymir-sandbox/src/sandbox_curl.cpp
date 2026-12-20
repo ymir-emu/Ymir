@@ -82,7 +82,7 @@ void runCurlSandbox() {
     CurlState curl{};
     std::string out{};
     const char *url = "https://api.github.com/repos/ymir-emu/Ymir/releases/latest";
-    // const char *url = "https://api.github.com/repos/ymir-emu/Ymir/releases/tags/latest-nightly";
+    // const char *url = "https://api.github.com/repos/ymir-emu/Ymir/releases?per_page=1";
     CURLcode code =
         curl.Get(out, url, {{"Accept", "application/vnd.github+json"}, {"X-GitHub-Api-Version", "2022-11-28"}});
     if (code != CURLE_OK) {
@@ -91,8 +91,11 @@ void runCurlSandbox() {
     }
 
     auto res = nlohmann::json::parse(out);
-    if (res["tag_name"] == "latest-nightly") {
-        fmt::println("Nightly build");
+    if (res.is_array()) {
+        res = res.at(0);
+    }
+    if (res["tag_name"].get<std::string>().starts_with("rolling-")) {
+        fmt::println("Rolling build");
         static const std::regex pattern{"<!--\\s*@@\\s*([A-Za-z0-9-]+)\\s*\\[([^\\]]*)\\]\\s*@@\\s*-->",
                                         std::regex_constants::ECMAScript};
         auto body = res["body"].get<std::string>();

@@ -674,7 +674,7 @@ struct SharedContext {
     struct Updates {
         bool inProgress = false;
         std::optional<UpdateInfo> latestStable;
-        std::optional<UpdateInfo> latestNightly;
+        std::optional<UpdateInfo> latestRolling;
     } updates;
 
     struct TargetUpdate {

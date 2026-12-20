@@ -563,8 +563,8 @@ void App::RunEmulator() {
                 m_context.updates.latestStable = result.updateInfo;
             }
             if (auto result =
-                    m_context.updateChecker.Check(ReleaseChannel::Nightly, updatesPath, UpdateCheckMode::Offline)) {
-                m_context.updates.latestNightly = result.updateInfo;
+                    m_context.updateChecker.Check(ReleaseChannel::Rolling, updatesPath, UpdateCheckMode::Offline)) {
+                m_context.updates.latestRolling = result.updateInfo;
             }
         }
     }

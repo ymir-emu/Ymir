@@ -141,8 +141,8 @@ void GeneralSettingsView::Display() {
 #if Ymir_ENABLE_UPDATE_CHECKS
     MakeDirty(ImGui::Checkbox("Check for updates on startup", &settings.checkForUpdates));
 #endif
-    MakeDirty(ImGui::Checkbox("Update to nightly builds", &settings.includeNightlyBuilds));
-    widgets::ExplanationTooltip("When enabled, Ymir will also notify you when new nightly builds are available.");
+    MakeDirty(ImGui::Checkbox("Update to rolling builds", &settings.includeRollingBuilds));
+    widgets::ExplanationTooltip("When enabled, Ymir will also notify you when new rolling builds are available.");
     if (ImGui::Button("Check now")) {
         m_context.EnqueueEvent(events::gui::CheckForUpdates());
     }
@@ -184,7 +184,7 @@ void GeneralSettingsView::Display() {
             ImGui::PopID();
         };
         version("Stable", m_context.updates.latestStable);
-        version("Nightly", m_context.updates.latestNightly);
+        version("Rolling", m_context.updates.latestRolling);
 
         ImGui::EndTable();
     }
@@ -193,7 +193,7 @@ void GeneralSettingsView::Display() {
         if (m_context.targetUpdate) {
             ImGui::Text("Update to v%s (%s channel) available.",
                         m_context.targetUpdate->info.version.to_string().c_str(),
-                        (m_context.targetUpdate->channel == ReleaseChannel::Stable ? "stable" : "nightly"));
+                        (m_context.targetUpdate->channel == ReleaseChannel::Stable ? "stable" : "rolling"));
         } else {
             ImGui::TextUnformatted("You are already using the latest version.");
         }
