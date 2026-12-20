@@ -97,6 +97,7 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     //{"T-7029H-50", {.flags = StallVDP1OnVRAMWrites}}, // Mega Man X3 (Europe) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
     //{"T-1210G",    {.flags = StallVDP1OnVRAMWrites}}, // Rockman X3 (Japan) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
     {"T-9504G",    {.flags = StallVDP1OnVRAMWrites}}, // Tokimeki Memorial - Forever with You (Japan) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
+    {"T-25412H-5", {.flags = StallVDP1OnVRAMWrites | SlowVDP1}}, // Z (Europe) -- corrupted/partially drawn pause menu sprites
 
     // These need accurate VDP1 timings
     {"T-18003G", {.flags = SlowVDP1}}, // 3D Baseball - The Majors (Japan) -- team name plates and announcer voice lines glitch out
