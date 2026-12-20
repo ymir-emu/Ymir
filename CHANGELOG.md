@@ -12,6 +12,7 @@ Uses save state file version 18.
 
 - GameDB: Slow down VDP1 to normal speed and stall VDP1 drawing on VRAM writes in Z to fix pause menu corruption. (#811)
 - GameDB: Stall VDP1 drawing on VRAM writes in Tokimeki Memorial - Forever with You to fix glitched sprites during intro animation.
+- SH-2: Hardcode bus timings based on the BSC configuration set by the Saturn BIOS.
 - SMPC: Delay initial INTBACK response. Fixes Primal Rage boot up, hangs and input recognition issues. (#225, #487, #616)
 - SMPC: Disable the MC68EC000 when switching clocks.
 
