@@ -768,10 +768,10 @@ void SMPC::INTBACK() {
 
     if (!m_intbackInProgress) {
         SF = false; // done processing
-    }
 
-    devlog::trace<grp::intback>("Raising SMPC interrupt");
-    m_cbSystemManagerInterruptCallback();
+        devlog::trace<grp::intback>("Raising SMPC interrupt");
+        m_cbSystemManagerInterruptCallback();
+    }
 }
 
 void SMPC::TriggerOptimizedINTBACKRead() {
