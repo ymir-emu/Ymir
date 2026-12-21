@@ -382,7 +382,9 @@ void SMPC::Write(uint32 address, uint8 value) {
                     SF = true;
                     if (!m_optimize) {
                         // TODO: check this; seems like it should execute after VBlank OUT
-                        m_scheduler.ScheduleFromNow(m_commandEvent, 1000);
+                        m_scheduler.ScheduleFromNow(m_commandEvent, 8000);
+                    } else if (m_intbackInOptimizedWindow) {
+                        INTBACK();
                     }
                 } else if (breakFlag) {
                     devlog::trace<grp::intback>("INTBACK break request");
@@ -509,7 +511,7 @@ FORCE_INLINE void SMPC::WriteCOMREG(uint8 value) {
             // Doing a shorter delay here to make it snappier
             m_scheduler.ScheduleFromNow(m_commandEvent, 200000);
         } else if (COMREG == Command::INTBACK) {
-            m_scheduler.ScheduleFromNow(m_commandEvent, 1000);
+            m_scheduler.ScheduleFromNow(m_commandEvent, 8000);
         } else {
             // TODO: CDON and CDOFF execute in 40 microseconds; all other commands take 30 microseconds to complete
             // These games don't like long delays (240 is too long):
@@ -766,12 +768,10 @@ void SMPC::INTBACK() {
         }
     }
 
-    if (!m_intbackInProgress) {
-        SF = false; // done processing
+    SF = false; // done processing
 
-        devlog::trace<grp::intback>("Raising SMPC interrupt");
-        m_cbSystemManagerInterruptCallback();
-    }
+    devlog::trace<grp::intback>("Raising SMPC interrupt");
+    m_cbSystemManagerInterruptCallback();
 }
 
 void SMPC::TriggerOptimizedINTBACKRead() {
