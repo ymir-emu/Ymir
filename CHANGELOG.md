@@ -1,8 +1,41 @@
 # Ymir changelog
 
-## Version 0.4.2
+## Version 0.4.4
 
 In development.
+
+Uses save state file version 18.
+
+### New features and improvements
+
+### Fixes
+
+- GameDB: Slow down VDP1 to normal speed and stall VDP1 drawing on VRAM writes in Z to fix pause menu corruption. (#811)
+- GameDB: Stall VDP1 drawing on VRAM writes in Tokimeki Memorial - Forever with You to fix glitched sprites during intro animation.
+- SMPC: Disable the MC68EC000 when switching clocks.
+- SMPC: Hold SF=1 until INTBACK completes. Fixes Primal Rage boot up, hangs and input recognition issues. (#225, #487, #616)
+
+
+## Version 0.4.3
+
+Released 2026-12-14.
+
+Uses save state file version 18.
+
+### New features and improvements
+
+None on this release.
+
+### Fixes
+
+- App: Load Vulkan dynamically to avoid hard dependency with the dynamic library. (#983)
+- VDP1: Degenerate quad checks were inverted.
+- VDP1: Fix bit width of user and system clipping coordinates.
+
+
+## Version 0.4.2
+
+Released 2026-12-13.
 
 Introduced save state file version 18.
 
@@ -53,11 +86,12 @@ Introduced save state file version 18.
 - SMPC: Delay INTBACK peripheral reports with acquisition timing optimization flag to the optimized response window. Fixes multiple games:
     - NHL 98 now recognizes input. (#936)
     - Zoku Hatsukoi Monogatari - Shuugaku Ryokou now boots. (#369)
-- VDP1: Don't introduce drawing cycle penalty when interrupting a drawing in progress. Fixes most Dark Seed II sprite glitches.
+- VDP1: Don't introduce drawing cycle penalty when interrupting a drawing in progress. Fixes most Dark Seed II sprite glitches. (#316)
 - VDP1: Limit distorted quad timing calculations to system clipping area. Fixes VDP1 performance drops the Aborigine Forest in Shining the Holy Ark. (#922)
 - VDP1: Limit simple quad timing calculations to system clipping area. Fixes missing graphics during final Astal boss fight. (#976)
+- VDP1-SW: Fix potential infinite loop in system clipping optimization. Fixes hang in NBA Jam Tournament Edition disclaimer/warning screens.
 - VDP2: Fix inconsistent TVSTAT and HCNT register handling in save states.
-- VDP2: Force assert TVSTAT.VBLANK signal when TVMD.DISP is not asserted. Fixes Clockwork Knight 2 freezes before playing FMVs. (#729, #762)
+- VDP2: Force-assert TVSTAT.VBLANK signal when TVMD.DISP is not asserted. Fixes Clockwork Knight 2 freezes before playing FMVs. (#729, #762)
 - VDP2-D3D12: Sync NBG2-3 vertical scroll base offset properly at the start of the frame. Fixes missing graphics on Mr. Bones' title screen.
 
 

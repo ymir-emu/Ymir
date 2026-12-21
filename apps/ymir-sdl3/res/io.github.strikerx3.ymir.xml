@@ -61,7 +61,15 @@
     <binary>ymir-sdl3</binary>
   </provides>
   <releases>
-    <release version="0.4.2" date="202X-XX-XX">
+    <release version="0.4.4" date="202X-XX-XX">
+      <description/>
+      <url>https://github.com/ymir-emu/Ymir/releases/tag/v0.4.4</url>
+    </release>
+    <release version="0.4.3" date="2026-12-14">
+      <description/>
+      <url>https://github.com/ymir-emu/Ymir/releases/tag/v0.4.3</url>
+    </release>
+    <release version="0.4.2" date="2026-12-13">
       <description/>
       <url>https://github.com/ymir-emu/Ymir/releases/tag/v0.4.2</url>
     </release>

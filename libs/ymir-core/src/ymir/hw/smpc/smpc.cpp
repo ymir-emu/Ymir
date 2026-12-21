@@ -766,10 +766,12 @@ void SMPC::INTBACK() {
         }
     }
 
-    SF = false; // done processing
+    if (!m_intbackInProgress) {
+        SF = false; // done processing
 
-    devlog::trace<grp::intback>("Raising SMPC interrupt");
-    m_cbSystemManagerInterruptCallback();
+        devlog::trace<grp::intback>("Raising SMPC interrupt");
+        m_cbSystemManagerInterruptCallback();
+    }
 }
 
 void SMPC::TriggerOptimizedINTBACKRead() {
@@ -932,6 +934,7 @@ void SMPC::ClockChange(sys::ClockSpeed clockSpeed) {
     m_smpcOps.ClockChangeSoftReset();
     // TODO: clear VDP VRAMs?
     m_smpcOps.DisableSlaveSH2();
+    m_smpcOps.DisableM68K();
     m_smpcOps.RaiseNMI();
     m_smpcOps.SetClockSpeed(clockSpeed);
 }

@@ -410,7 +410,7 @@ if (Vulkan_FOUND)
             include/ymir/gpu/vulkan/vulkan_memory.hpp
             include/ymir/gpu/vulkan/vulkan_swap_chain.hpp
             include/ymir/gpu/vulkan/vulkan_synchronization.hpp
-			
+
 			PRIVATE
             src/ymir/gpu/vulkan/vulkan_api.cpp
             src/ymir/gpu/vulkan/vulkan_debug.cpp
@@ -566,8 +566,9 @@ endif ()
 if (Vulkan_FOUND)
     message(STATUS "Adding Vulkan to ymir-core")
     target_link_libraries(ymir-core PRIVATE
-        Vulkan::Vulkan
+        Vulkan::Headers
         Vulkan::SPIRV-Tools
+        volk::volk
     )
 endif ()
 
@@ -635,7 +636,7 @@ target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PATCH=${Ymir_VERSION_PA
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_PRERELEASE="${Ymir_VERSION_PRERELEASE}")
 target_compile_definitions(ymir-core PUBLIC Ymir_VERSION_BUILD="${Ymir_VERSION_BUILD}")
 target_compile_definitions(ymir-core PUBLIC Ymir_DEV_BUILD=$<BOOL:${Ymir_DEV_BUILD}>)
-target_compile_definitions(ymir-core PUBLIC Ymir_NIGHTLY_BUILD=$<BOOL:${Ymir_NIGHTLY_BUILD}>)
+target_compile_definitions(ymir-core PUBLIC Ymir_ROLLING_BUILD=$<BOOL:${Ymir_ROLLING_BUILD}>)
 target_compile_definitions(ymir-core PUBLIC Ymir_STABLE_BUILD=$<BOOL:${Ymir_STABLE_BUILD}>)
 target_compile_definitions(ymir-core PUBLIC Ymir_LOCAL_BUILD=$<BOOL:${Ymir_LOCAL_BUILD}>)
 if (DEFINED Ymir_BUILD_TIMESTAMP AND NOT Ymir_BUILD_TIMESTAMP STREQUAL "")

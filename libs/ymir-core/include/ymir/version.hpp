@@ -23,14 +23,14 @@ inline constexpr auto build = Ymir_VERSION_BUILD;                        ///< Th
 /// This is only ever `false` for stable releases.
 inline constexpr bool is_dev_build = Ymir_DEV_BUILD;
 
-/// @brief Whether this is a nightly build.
+/// @brief Whether this is a rolling build.
 /// `false` means it's either a stable build or a local build.
-inline constexpr bool is_nightly_build = Ymir_NIGHTLY_BUILD;
+inline constexpr bool is_rolling_build = Ymir_ROLLING_BUILD;
 
 /// @brief Whether this is a stable build.
 inline constexpr bool is_stable_build = Ymir_STABLE_BUILD;
 
-/// @brief Whether this is a local build (neither stable nor nightly).
+/// @brief Whether this is a local build (neither stable nor rolling).
 inline constexpr bool is_local_build = Ymir_LOCAL_BUILD;
 
 } // namespace ymir::version

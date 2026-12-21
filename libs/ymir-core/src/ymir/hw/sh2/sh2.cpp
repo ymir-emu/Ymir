@@ -1144,8 +1144,8 @@ FORCE_INLINE_EX uint8 SH2::OnChipRegReadByte(uint32 address) {
     case 0x9E: [[fallthrough]];
     case 0x9F: return m_cache.ReadCCR();
 
-    case 0xE0: return OnChipRegReadWord<peek>(address) >> 8u;
-    case 0xE1: return OnChipRegReadWord<peek>(address & ~1) >> 0u;
+    case 0xE0: return INTC.ReadICR() >> 8u;
+    case 0xE1: return INTC.ReadICR() >> 0u;
     case 0xE2: return (INTC.GetLevel(InterruptSource::DIVU_OVFI) << 4u) | INTC.GetLevel(InterruptSource::DMAC0_XferEnd);
     case 0xE3: return INTC.GetLevel(InterruptSource::WDT_ITI) << 4u;
     case 0xE4: return INTC.GetVector(InterruptSource::WDT_ITI);
@@ -1181,6 +1181,7 @@ FORCE_INLINE_EX uint16 SH2::OnChipRegReadWord(uint32 address) {
 
         case 0xE0: return INTC.ReadICR();
         }
+
         if constexpr (peek) {
             uint16 value = OnChipRegReadByte<peek>(address + 0) << 8u;
             value |= OnChipRegReadByte<peek>(address + 1) << 0u;
@@ -1536,20 +1537,20 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteByte(uint32 address, uint8 value) {
 template <bool poke, bool debug, bool emulateCache>
 FORCE_INLINE_EX void SH2::OnChipRegWriteWord(uint32 address, uint16 value) {
     switch (address) {
-    case 0x60:
-    case 0x61:
-    case 0x62:
-    case 0x63:
-    case 0x64:
-    case 0x65:
-    case 0x66:
-    case 0x67:
-    case 0x68:
-    case 0x69:
+    case 0x60: [[fallthrough]];
+    case 0x61: [[fallthrough]];
+    case 0x62: [[fallthrough]];
+    case 0x63: [[fallthrough]];
+    case 0x64: [[fallthrough]];
+    case 0x65: [[fallthrough]];
+    case 0x66: [[fallthrough]];
+    case 0x67: [[fallthrough]];
+    case 0x68: [[fallthrough]];
+    case 0x69: [[fallthrough]];
 
-    case 0xE2:
-    case 0xE3:
-    case 0xE4:
+    case 0xE2: [[fallthrough]];
+    case 0xE3: [[fallthrough]];
+    case 0xE4: [[fallthrough]];
     case 0xE5:
         OnChipRegWriteByte<poke, debug, emulateCache>(address & ~1, value >> 8u);
         OnChipRegWriteByte<poke, debug, emulateCache>(address | 1, value >> 0u);
@@ -1613,15 +1614,15 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteWord(uint32 address, uint16 value) {
 
     case 0xE0: INTC.WriteICR<true, true, poke>(value); break;
 
-    case 0x108:
-    case 0x10C:
+    case 0x108: [[fallthrough]];
+    case 0x10C: [[fallthrough]];
 
-    case 0x1E0:
-    case 0x1E4:
-    case 0x1E8:
-    case 0x1EC:
-    case 0x1F0:
-    case 0x1F4:
+    case 0x1E0: [[fallthrough]];
+    case 0x1E4: [[fallthrough]];
+    case 0x1E8: [[fallthrough]];
+    case 0x1EC: [[fallthrough]];
+    case 0x1F0: [[fallthrough]];
+    case 0x1F4: [[fallthrough]];
     case 0x1F8: //
         OnChipRegWriteLong<poke, debug, emulateCache>(address & ~3, value);
         break;
@@ -1651,10 +1652,10 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
     }
 
     switch (address) {
-    case 0x100:
+    case 0x100: [[fallthrough]];
     case 0x120: DIVU.DVSR = value; break;
 
-    case 0x104:
+    case 0x104: [[fallthrough]];
     case 0x124:
         DIVU.DVDNT = value;
         if constexpr (!poke) {
@@ -1662,22 +1663,22 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
         }
         break;
 
-    case 0x108:
+    case 0x108: [[fallthrough]];
     case 0x128:
         DIVU.DVCR.Write(value);
         RecalcInterrupts();
         break;
 
-    case 0x10C:
+    case 0x10C: [[fallthrough]];
     case 0x12C:
         INTC.SetVector(InterruptSource::DIVU_OVFI, bit::extract<0, 6>(value));
         DIVU.VCRDIV = value;
         break;
 
-    case 0x110:
+    case 0x110: [[fallthrough]];
     case 0x130: DIVU.DVDNTH = value; break;
 
-    case 0x114:
+    case 0x114: [[fallthrough]];
     case 0x134:
         DIVU.DVDNTL = value;
         if constexpr (!poke) {
@@ -1685,10 +1686,10 @@ FORCE_INLINE_EX void SH2::OnChipRegWriteLong(uint32 address, uint32 value) {
         }
         break;
 
-    case 0x118:
+    case 0x118: [[fallthrough]];
     case 0x138: DIVU.DVDNTUH = value; break;
 
-    case 0x11C:
+    case 0x11C: [[fallthrough]];
     case 0x13C: DIVU.DVDNTUL = value; break;
 
     case 0x180: m_dmaChannels[0].srcAddress = value; break;
@@ -3781,8 +3782,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint16, false, emulateCache>(address) +
-                          AccessCycles<uint16, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp |= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
@@ -4048,8 +4049,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) +
-                          AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp ^= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);

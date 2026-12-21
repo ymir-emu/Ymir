@@ -24,7 +24,7 @@ jobs:
           version_extractor_regex: '^v(.*)$'
 
   build-all:
-    uses: ymir-emu/Ymir/.github/workflows/build.yaml@main
+    uses: ./.github/workflows/build.yaml
     name: Build
     needs: [parse-version]
     with:

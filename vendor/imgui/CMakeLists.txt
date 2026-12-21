@@ -80,5 +80,10 @@ target_compile_definitions(imgui PUBLIC IMGUI_USER_CONFIG="ymir_imconfig.h")
 
 target_link_libraries(imgui PRIVATE SDL3::SDL3)
 if (Vulkan_FOUND)
-	target_link_libraries(imgui PRIVATE Vulkan::Vulkan)
+	target_compile_definitions(imgui
+		PUBLIC
+			VK_NO_PROTOTYPES
+			IMGUI_IMPL_VULKAN_USE_VOLK
+	)
+	target_link_libraries(imgui PUBLIC volk::volk)
 endif ()

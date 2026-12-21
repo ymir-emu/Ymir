@@ -95,3 +95,62 @@ Interconnections:
 - VDP2 has 516 KiB RAM (4x 128 KiB VRAM banks A0 A1 B0 B1 + 4 KiB color RAM)
 - SCSP contains the MC68EC000 and 512 KiB of sound RAM
 - MC68EC000 can only access the SCSP and the 512 KiB of sound RAM
+
+
+SH-2 BSC configuration after BIOS/game boot
+-------------------------------------------
+      Master Slave
+BCR1   03F1  83F1
+    15  MASTER      0=master, 1=slave
+    12  ENDIAN      0=CS2 space is big-endian
+    11  BSTROM      0=CS0 space is ordinary space (not burst ROM)
+    10  PSHR        0=total master mode; master always has bus rights and grants access to slave CPUs
+   9-8  AHLW1-0    11=(ignored, see WCR) CS2/CS3 long wait (WCR.W21-W20 or WCR.W31-W30 = 11) has 6 wait states
+   7-6  A1LW1-0    11=(ignored, see WCR) CS1 long wait (WCR.W11-W10 = 11) has 6 wait states
+   5-4  A0LW1-0    11=(ignored, see WCR) CS0 long wait (WCR.W01-W00 = 11) has 6 wait states
+   2-0  DRAM2-0   001=CS2 is ordinary space; CS3 is SDRAM
+
+BCR2   00FC  00FC
+   7-6  A3SZ1-0    11=ignored because CS3 is SDRAM
+   5-4  A2SZ1-0    11=CS2 bus is 32-bit
+   3-2  A1SZ1-0    11=CS1 bus is 32-bit
+                     (CS0 bus is 16 bit from hardwired MD4-3=01 pins)
+
+WCR    5555  5555
+ 15-14  IW31-IW30  01=CS3 has 1 idle cycle
+ 13-12  IW21-IW20  01=CS2 has 1 idle cycle
+ 11-10  IW11-IW10  01=CS1 has 1 idle cycle
+   9-8  IW01-IW00  01=CS0 has 1 idle cycle
+   7-6  W31-W30    01=CS3 SDRAM CAS latency is 2 cycles (one Tw cycle between Tc and Td1-4); ignores external wait input
+                      (also configured during boot by a write to 0xFFFF8888)
+   5-4  W21-W20    01=CS2 uses external wait input with 1 wait
+   3-2  W11-W10    01=CS1 uses external wait input with 1 wait
+   1-0  W01-W00    01=CS0 uses external wait input with 1 wait
+
+MCR    0078  0070
+    15  TRP         0=SDRAM RAS precharge time of 1 cycle (one Tap cycle)
+    14  RCD         0=SDRAM RAS-CAS delay of 1 cycle (no TrW cycle between Tr and Tc)
+    13  TRWL        0=SDRAM Write-precharge delay of 1 cycle (one Trwl cycle)
+ 12-11  TRAS1-0    00=SDRAM CAS-Before-RAS refresh RAS assert time of 2 cycles
+    10  BE          0=burst disabled
+     9  RASD        0=SDRAM read/write done in auto-precharge mode; next access starts with bank active command
+ 7,5-4  AMX2-0    011=4-Mbit SDRAM (256k x 16 bits)
+     6  SZ          1=CS3 (SDRAM) bus is 32-bit
+     3  RFSH        0=no SDRAM refresh, 1=SDRAM refresh; ignored in slave mode
+     2  RMODE       0=normal SDRAM refresh
+
+RTCSR  0008  0000
+     7  CMF         set when RTCNT==RTCOR; cleared after reading CMF=1 then writing CMF=0
+     6  CMIE        0=no interrupt on CMF
+   5-3  CKS2-0    001=CLK/4
+
+RTCNT  0000  0000
+   8-bit counter
+   counts up from 0 until it matches RTCOR
+   on match:
+     triggers RTCSR.CMF and resets to 0
+     if MCR.RFSH=1, holds the refresh request signal until done; overrides pending refresh request if triggered again
+
+RTCOR  0036  0000
+   8-bit match value
+   RTCNT is compared to this

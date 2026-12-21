@@ -84,14 +84,14 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
                 fmt::format("Failed to check for stable channel updates: {}", stableResult.errorMessage));
         }
 
-        auto nightlyResult = context.updateChecker.Check(ReleaseChannel::Nightly, updaterCachePath, mode);
-        if (nightlyResult) {
+        auto rollingResult = context.updateChecker.Check(ReleaseChannel::Rolling, updaterCachePath, mode);
+        if (rollingResult) {
             std::unique_lock lock{context.locks.updates};
-            context.updates.latestNightly = nightlyResult.updateInfo;
-            devlog::info<grp::updater>("Nightly channel version: {}", nightlyResult.updateInfo.version.to_string());
+            context.updates.latestRolling = rollingResult.updateInfo;
+            devlog::info<grp::updater>("Rolling channel version: {}", rollingResult.updateInfo.version.to_string());
         } else {
             context.DisplayMessage(
-                fmt::format("Failed to check for nightly channel updates: {}", nightlyResult.errorMessage));
+                fmt::format("Failed to check for rolling channel updates: {}", rollingResult.errorMessage));
         }
 
         // TODO: allow user to skip/ignore certain updates
@@ -104,8 +104,8 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
                     return true;
                 }
 
-                // On nightly builds, a stable release of the same version as the current version is always newer
-                if constexpr (ymir::version::is_nightly_build) {
+                // On rolling builds, a stable release of the same version as the current version is always newer
+                if constexpr (ymir::version::is_rolling_build) {
                     return stableResult.updateInfo.version == currVersion;
                 }
 
@@ -118,35 +118,35 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
             }
         }
 
-        // Check nightly update if requested
-        if (settings.general.includeNightlyBuilds && nightlyResult) {
+        // Check rolling update if requested
+        if (settings.general.includeRollingBuilds && rollingResult) {
             std::unique_lock lock{context.locks.targetUpdate};
             const bool isUpdateAvailable = [&] {
-                // If both stable and nightly are the same version, the stable version is more up-to-date.
-                // In theory there shouldn't be any nightly builds of a certain version after it is released.
-                if (context.targetUpdate && nightlyResult.updateInfo.version > context.targetUpdate->info.version) {
-                    // If the stable version is newer than the current version, this nightly will be even newer.
+                // If both stable and rolling are the same version, the stable version is more up-to-date.
+                // In theory there shouldn't be any rolling builds of a certain version after it is released.
+                if (context.targetUpdate && rollingResult.updateInfo.version > context.targetUpdate->info.version) {
+                    // If the stable version is newer than the current version, this rolling build will be even newer.
                     // We don't need to check against the current version again due to transitivity of the > operator.
                     return true;
                 }
 
                 // Stable release couldn't be retrieved or isn't newer than the current version.
-                // Check if nightly is an update.
+                // Check if rolling is an update.
                 if (!context.targetUpdate) {
-                    if (semver::detail::compare_parsed(nightlyResult.updateInfo.version, currVersion) > 0) {
+                    if (semver::detail::compare_parsed(rollingResult.updateInfo.version, currVersion) > 0) {
                         return true;
                     }
 
-                    if constexpr (ymir::version::is_nightly_build) {
-                        // Current version is a nightly build
-                        if (semver::detail::compare_parsed(nightlyResult.updateInfo.version, currVersion) < 0) {
+                    if constexpr (ymir::version::is_rolling_build) {
+                        // Current version is a rolling build
+                        if (semver::detail::compare_parsed(rollingResult.updateInfo.version, currVersion) < 0) {
                             return false;
                         }
 
-                        // Nightly versions match; compare build timestamps
+                        // Rolling versions match; compare build timestamps
 #ifdef Ymir_BUILD_TIMESTAMP
                         if (auto buildTimestamp = util::parse8601(Ymir_BUILD_TIMESTAMP)) {
-                            return nightlyResult.updateInfo.timestamp > *buildTimestamp;
+                            return rollingResult.updateInfo.timestamp > *buildTimestamp;
                         }
 #endif
                     }
@@ -156,7 +156,7 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
             }();
 
             if (isUpdateAvailable) {
-                context.targetUpdate = {.info = nightlyResult.updateInfo, .channel = ReleaseChannel::Nightly};
+                context.targetUpdate = {.info = rollingResult.updateInfo, .channel = ReleaseChannel::Rolling};
             }
         }
 
@@ -164,7 +164,7 @@ void UpdateCheckerService::ThreadLoop(SharedContext &context, Settings &settings
         if (context.targetUpdate) {
             context.DisplayMessage(
                 fmt::format("Update to v{} ({} channel) available", context.targetUpdate->info.version.to_string(),
-                            (context.targetUpdate->channel == ReleaseChannel::Stable ? "stable" : "nightly")));
+                            (context.targetUpdate->channel == ReleaseChannel::Stable ? "stable" : "rolling")));
             if constexpr (ymir::version::is_local_build) {
                 devlog::info<grp::updater>("Updates are disabled on local builds");
             } else {

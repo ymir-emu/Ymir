@@ -9,7 +9,7 @@ The sections below explain how each of them work.
 
 ## Reporting bugs
 
-Before reporting bugs, make sure you also test the [latest nightly build](https://github.com/ymir-emu/Ymir/releases/tag/latest-nightly) -- there's a chance the bug might've been already fixed.
+Before reporting bugs, make sure you also test the [latest rolling build](https://github.com/ymir-emu/Ymir/releases) -- there's a chance the bug might've been already fixed.
 Also refer to the [troubleshooting guide](TROUBLESHOOTING.md) for further instructions that might solve the issue.
 
 Make sure to test the game with the recommended or accurate presets -- go to **Settings > Tweaks** and click the **Recommended** or **Best compatibility/accuracy** buttons in all sections. Specifically:
@@ -27,7 +27,7 @@ If the bug persists, check that it hasn't already been reported by searching thr
 - Expected vs. actual behavior, with screenshots/videos if applicable
 - If the error occurs at a late stage in the game, provide a save/backup file and instructions to reach the point
   - Save states can be provided for difficult to execute actions such as complex fighting game combos
-    - If you provide a save state from a nightly build, you must include the emulator version used to generate it
+    - If you provide a save state from a rolling build, you must include the emulator version used to generate it
 
 Additional information you can provide that might help identify the issue faster:
 - Emulation settings/tweaks (open **Settings > Tweaks** and click **Copy to clipboard**)
@@ -51,10 +51,6 @@ Code contributions must follow the code standards and formatting guidelines desc
 
 ### AI usage guidelines
 
-Ymir's code is, to the author's knowledge, entirely human-written. AI has only been used to acquire knowledge by researching topics relevant but external to the codebase (such as Direct3D 12) and summarizing/clarifying Sega Saturn documentation, infamous for its awkward wording. All knowledge has been double-checked against original sources to ensure accuracy.
-
-We used to have a strict usage guideline that allowed light AI usage without letting it run the show, but that was clearly too permissive. So, from now on, the following rules apply.
-
 We do not accept any work that had AI assistance from [Large Language Models](https://en.wikipedia.org/wiki/Large_language_model), [image diffusion models](https://en.wikipedia.org/wiki/Diffusion_model) or other similar technologies in any way, shape or form at any point of the development process. This rule applies to *any* form of AI assistance using any tools or methods, including, but not limited to:
 - Conversational code generation, such as asking ChatGPT, Claude, Gemini and others to produce code snippets.
 - Any usage of coding assistants integrated in IDEs such as in Cursor.dev, Jetbrains's IDEs, Visual Studio, VS Code, Zed and similar.
@@ -63,9 +59,18 @@ We do not accept any work that had AI assistance from [Large Language Models](ht
 
 Pull requests found or suspected to be made with such tools or methods will be closed. Dishonesty will result in a ban from the repository.
 
-Using AI tools for acquiring **external** knowledge (i.e. **not Ymir**) as stated in the first paragraph is fine, as long as **you**, the **human**, actually learn about whatever topic you're asking and do your due diligence to verify the accuracy against original sources and documentation. If you want to learn about Ymir, you, the human, will have to deep dive into its source code like any software developer would before LLMs were unleashed upon this world. We trust that you will follow through with this promise.
-
 Please [read this carefully](https://codeberg.org/ethical-foss/open-slopware/src/branch/main/why_not_llms.md). There should be no situation where AI tools are *needed* -- we've made wonderful discoveries and built all the amazing technology that led to this day without their help, and we can continue to do so without "missing out" on whatever gains are promised.
+
+Ymir's code is, to the author's knowledge, entirely human-written. 
+
+Using AI tools for acquiring **external** knowledge (i.e. **not Ymir**) is fine, as long as **you**, the **human**, actually learn about whatever topic you're asking and do your due diligence to verify the accuracy against original sources and documentation. Appropriate examples of this might include:
+
+- researching topics relevant but external to the codebase (such as Direct3D 12) 
+- summarizing/clarifying Sega Saturn documentation
+
+All knowledge obtained this way must be double-checked against original sources to ensure accuracy.
+
+If you want to learn about Ymir, you, the human, will have to deep dive into its source code like any software developer would before LLMs were unleashed upon this world. We trust that you will follow through with this promise.
 
 ### Library usage guidelines
 

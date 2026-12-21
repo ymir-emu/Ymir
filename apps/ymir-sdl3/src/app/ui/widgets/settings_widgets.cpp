@@ -188,7 +188,7 @@ namespace settings::video {
                                     "NOTE: Support for hardware acceleration is currently EXPERIMENTAL. You may "
                                     "encounter bugs, stability and performance issues.");
         if (isSoftwareRendered) {
-            widgets::ExplanationTooltip("Not supported with current graphics backend");
+            widgets::WarningTooltip("Not supported with current graphics backend");
             ImGui::EndDisabled();
         }
     }

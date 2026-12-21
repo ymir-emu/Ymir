@@ -203,6 +203,16 @@ struct VulkanGraphicsContext::Impl {
             return util::ErrorMessage{"No window provided to Vulkan specification"};
         }
 
+        // Initialize library
+        if (!SDL_Vulkan_LoadLibrary(nullptr)) {
+            return util::ErrorMessage{"No Vulkan loader"};
+        }
+        auto getProc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
+        if (!getProc) {
+            return util::ErrorMessage{"Could not get Vulkan entry point"};
+        }
+        volkInitializeCustom(getProc);
+
         // Create instance
         std::vector<const char *> instanceExtensions;
 
@@ -220,6 +230,7 @@ struct VulkanGraphicsContext::Impl {
         }
 
         instance = ymir::gpu::vulkan::CreateInstance(instanceExtensions);
+        volkLoadInstance(instance.get());
 
         // Initialize instance function pointers
         VULKAN_HPP_DEFAULT_DISPATCHER.init(instance.get());
@@ -301,6 +312,7 @@ struct VulkanGraphicsContext::Impl {
             return util::ErrorMessage{"Error creating logical device:" + vk::to_string(createResult.result)};
         }
         SetObjectName(device.get(), device.get(), "[Ymir-GCtx] Vulkan device");
+        volkLoadDevice(device.get());
 
         // Initialize device function pointers
         VULKAN_HPP_DEFAULT_DISPATCHER.init(device.get());

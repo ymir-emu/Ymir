@@ -2,6 +2,8 @@
 
 #include <ymir/gpu/vulkan/vulkan_debug.hpp>
 
+#include <volk.h>
+
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE;
 
 #if VK_HEADER_VERSION >= 301
@@ -12,6 +14,10 @@ using VkDynamicLoader = vk::DynamicLoader;
 
 // Initialize vulkan's function-pointers as early as possible
 static const bool vulkan_loader = []() -> bool {
+    if (volkInitialize() != VK_SUCCESS) {
+        return false;
+    }
+
     static VkDynamicLoader DynamicLoader;
 
     VULKAN_HPP_DEFAULT_DISPATCHER.init(
