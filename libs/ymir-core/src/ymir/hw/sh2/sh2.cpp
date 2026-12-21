@@ -982,16 +982,7 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
                 return 1u;
             } else {
                 // Cache miss - fill cache line
-                if (address <= 0x1FF'FFFF) {
-                    // CS0: 8x 16-bit reads
-                    return 8 * CS0AccessCycles<uint16>(address);
-                }
-                if (address <= 0x5FF'FFFF) {
-                    // CS1/CS2: 4x 32-bit reads
-                    return 4 * CS12AccessCycles(address);
-                }
-                // CS3 is SDRAM (HWRAM) -> 4x 32-bit burst read
-                return 8u;
+                return AccessCyclesCacheLineFill(address);
             }
         } else if constexpr (!emulateCache) {
             // Simplified model - assume cache hits on all accesses to cached area
@@ -1006,10 +997,10 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
         }
         address &= 0x7FF'FFFF;
         if (address <= 0x1FF'FFFF) {
-            return CS0AccessCycles<T>(address);
+            return AccessCyclesCS0<T>(address);
         }
         if (address <= 0x5FF'FFFF) {
-            return CS12AccessCycles(address);
+            return AccessCyclesCS12(address);
         }
         return write ? 4u : 8u;
     case 0b010: return 1u;       // associative purge
@@ -1033,9 +1024,9 @@ FORCE_INLINE_EX uint64 SH2::AccessCyclesRMWByte(uint32 address) {
         // TAS always fetches from the external bus even if there is a valid line loaded in cache
         uint64 readCycles;
         if (address <= 0x1FF'FFFF) {
-            readCycles = CS0AccessCycles<uint8>(address);
+            readCycles = AccessCyclesCS0<uint8>(address);
         } else if (address <= 0x5FF'FFFF) {
-            readCycles = CS12AccessCycles(address);
+            readCycles = AccessCyclesCS12(address);
         } else {
             readCycles = 8u; // SDRAM read burst
         }
@@ -1046,6 +1037,19 @@ FORCE_INLINE_EX uint64 SH2::AccessCyclesRMWByte(uint32 address) {
     }
 }
 
+FORCE_INLINE_EX uint64 SH2::AccessCyclesCacheLineFill(uint32 address) {
+    if (address <= 0x1FF'FFFF) {
+        // CS0: 8x 16-bit reads
+        return 8 * AccessCyclesCS0<uint16>(address);
+    }
+    if (address <= 0x5FF'FFFF) {
+        // CS1/CS2: 4x 32-bit reads
+        return 4 * AccessCyclesCS12(address);
+    }
+    // CS3 is SDRAM (HWRAM) -> 4x 32-bit burst read
+    return 8u;
+}
+
 // Standard Saturn timing configuration for CS0/CS1/CS2 (ordinary spaces): 1 wait state, external wait input enabled
 // CS0 is 16-bit, all other spaces are 32-bit.
 constexpr uint64 kOrdinaryCycles = 3u; // T1 Tw [Twx ...] T2
@@ -1053,7 +1057,7 @@ constexpr uint64 kOrdinaryCycles = 3u; // T1 Tw [Twx ...] T2
 // CS3 is SDRAM, which has different timing characteristics.
 
 template <mem_primitive T>
-FORCE_INLINE_EX uint64 SH2::CS0AccessCycles(uint32 address) {
+FORCE_INLINE_EX uint64 SH2::AccessCyclesCS0(uint32 address) {
     // 32-bit accesses are broken down into two consecutive 16-bit accesses
     static constexpr uint64 kShift = std::is_same_v<T, uint32> ? 1u : 0u;
 
@@ -1064,7 +1068,7 @@ FORCE_INLINE_EX uint64 SH2::CS0AccessCycles(uint32 address) {
     return (kOrdinaryCycles + Twx) << kShift;
 }
 
-FORCE_INLINE_EX uint64 SH2::CS12AccessCycles(uint32 address) {
+FORCE_INLINE_EX uint64 SH2::AccessCyclesCS12(uint32 address) {
     // Most accesses in this region vary based on the states of the accessed chips and SCU bus configuration
 
     static constexpr uint32 kAddressSpaceSize = 0x600'0000;
