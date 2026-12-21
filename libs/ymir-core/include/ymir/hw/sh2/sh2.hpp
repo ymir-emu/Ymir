@@ -811,18 +811,23 @@ private:
     template <mem_primitive T>
     T OpenBusSeqRead(uint32 address);
 
+    // Computes the cycle cost of a memory access.
     template <mem_primitive T, bool write, bool emulateCache>
     uint64 AccessCycles(uint32 address);
 
+    // Computes the cycle cost of a read-modify-write memory access done by the TAS.B instruction.
     template <bool emulateCache>
     uint64 AccessCyclesRMWByte(uint32 address);
 
+    // Computes the cost of a cache line fill at the specified address.
+    uint64 AccessCyclesCacheLineFill(uint32 address);
+
     // Computes the basic cost of a single CS0 access.
     template <mem_primitive T>
-    uint64 CS0AccessCycles(uint32 address);
+    uint64 AccessCyclesCS0(uint32 address);
 
     // Computes the basic cost of a single CS1/CS2 access.
-    uint64 CS12AccessCycles(uint32 address);
+    uint64 AccessCyclesCS12(uint32 address);
 
     // CS3 reads take 8 cycles and writes take 4 cycles in the standard Saturn configuration.
 
