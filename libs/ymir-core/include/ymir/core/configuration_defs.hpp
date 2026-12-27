@@ -52,19 +52,4 @@ namespace rtc {
     };
 } // namespace rtc
 
-namespace audio {
-    /// @brief Sample interpolation modes.
-    enum class SampleInterpolationMode {
-        /// @brief Reuses the last sample until the next sample is read.
-        ///
-        /// Harshest option. Introduces a lot of aliasing.
-        NearestNeighbor,
-
-        /// @brief Interpolates linearly between two consecutive samples.
-        ///
-        /// Cleaner, with little aliasing. Used by the real SCSP.
-        Linear
-    };
-} // namespace audio
-
 } // namespace ymir::core::config

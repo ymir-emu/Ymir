@@ -1234,16 +1234,12 @@ private:
     void SlotProcessStep3_2(Slot &slot);           // Waveform read (current sample)
     void SlotProcessStep3_4(Slot &slot);           // Waveform read (next sample)
     void SlotProcessStep4_2(Slot &slot);           // Current sample latch for interpolation
-    void SlotProcessStep4_4(Slot &slot); // Interpolation, envelope generator update and amplitude LFO calculation
-    void SlotProcessStep5_4(Slot &slot); // ALFO calculation
-    void SlotProcessStep6_4(Slot &slot); // Total level calculation
-    void SlotProcessStep7_1(Slot &slot); // Sound stack write
+    void SlotProcessStep4_4(Slot &slot);           // Interpolation, EG update and amplitude LFO calculation
+    void SlotProcessStep5_4(Slot &slot);           // ALFO calculation
+    void SlotProcessStep6_4(Slot &slot);           // Total level calculation
+    void SlotProcessStep7_1(Slot &slot);           // Sound stack write
 
 #undef TPL_DEBUG
-
-    // The audio interpolation mode.
-    // Linear is accurate to the hardware. Other options are offered as tweaks or enhancements.
-    core::config::audio::SampleInterpolationMode m_interpMode = core::config::audio::SampleInterpolationMode::Linear;
 
     uint64 m_m68kCycles;                     // MC68EC000 cycle counter
     std::atomic<uint64> m_sampleCounter = 0; // Total number of samples

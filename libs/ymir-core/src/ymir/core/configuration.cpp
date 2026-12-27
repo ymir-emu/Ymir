@@ -14,7 +14,6 @@ void Configuration::NotifyObservers() {
     swRenderer.threadedVDP2.Notify();
     swRenderer.threadedDeinterlacer.Notify();
 
-    audio.interpolation.Notify();
     audio.threadedSCSP.Notify();
 
     cdblock.readSpeedFactor.Notify();

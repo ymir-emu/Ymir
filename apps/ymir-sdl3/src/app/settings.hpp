@@ -515,7 +515,6 @@ struct Settings {
         util::Observable<float> volume;
         util::Observable<bool> mute;
 
-        util::Observable<ymir::core::config::audio::SampleInterpolationMode> interpolation;
         util::Observable<bool> threadedSCSP;
 
         util::Observable<uint32> stepGranularity;

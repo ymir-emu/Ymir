@@ -74,17 +74,7 @@ void TweaksSettingsView::Display() {
         // -------------------------------------------------------------------------------------------------------------
         // Audio
 
-        auto interpMode = [](ymir::core::config::audio::SampleInterpolationMode mode) {
-            using enum ymir::core::config::audio::SampleInterpolationMode;
-            switch (mode) {
-            case NearestNeighbor: return "Nearest neighbor";
-            case Linear: return "Linear";
-            default: return "(invalid setting)";
-            }
-        };
-
         fmt::format_to(inserter, "### Audio\n");
-        fmt::format_to(inserter, "- Interpolation mode: {}\n", interpMode(settings.audio.interpolation.Get()));
         fmt::format_to(inserter, "- Emulation step granularity: {}\n",
                        widgets::settings::audio::StepGranularityToString(settings.audio.stepGranularity.Get()));
 
@@ -203,7 +193,6 @@ void TweaksSettingsView::DisplayAccuracyOptions() {
         settings.system.emulateSH2Cache = false;
         settings.system.sh2ClockFactor = config_defaults::system::kDefaultSH2ClockFactor;
 
-        settings.audio.interpolation = ymir::core::config::audio::SampleInterpolationMode::Linear;
         settings.audio.stepGranularity = 0;
 
         settings.cdblock.readSpeedFactor = 2;
@@ -223,7 +212,6 @@ void TweaksSettingsView::DisplayAccuracyOptions() {
         settings.system.emulateSH2Cache = true;
         settings.system.sh2ClockFactor = config_defaults::system::kDefaultSH2ClockFactor;
 
-        settings.audio.interpolation = ymir::core::config::audio::SampleInterpolationMode::Linear;
         settings.audio.stepGranularity = 5;
 
         const bool hasCDBlockROMs = [&] {
@@ -246,7 +234,6 @@ void TweaksSettingsView::DisplayAccuracyOptions() {
         settings.system.emulateSH2Cache = false;
         settings.system.sh2ClockFactor = config_defaults::system::kDefaultSH2ClockFactor;
 
-        settings.audio.interpolation = ymir::core::config::audio::SampleInterpolationMode::Linear;
         settings.audio.stepGranularity = 0;
 
         settings.cdblock.readSpeedFactor = 200;
@@ -274,7 +261,6 @@ void TweaksSettingsView::DisplayAccuracyOptions() {
     ImGui::SeparatorText("Audio");
     ImGui::PopFont();
 
-    widgets::settings::audio::InterpolationMode(m_context);
     widgets::settings::audio::StepGranularity(m_context);
 
     // -----------------------------------------------------------------------------------------------------------------

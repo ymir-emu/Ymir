@@ -106,14 +106,6 @@ struct Configuration {
 
     /// @brief SCSP and audio rendering configuration.
     struct Audio {
-        /// @brief Sample interpolation method.
-        ///
-        /// The Sega Saturn uses linear interpolation.
-        ///
-        /// This value is thread-safe.
-        util::Observable<config::audio::SampleInterpolationMode> interpolation =
-            config::audio::SampleInterpolationMode::Linear;
-
         /// @brief Runs the SCSP and MC68EC000 CPU in a dedicated thread.
         util::Observable<bool> threadedSCSP = false;
     } audio;

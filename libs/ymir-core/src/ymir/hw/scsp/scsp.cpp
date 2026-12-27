@@ -42,8 +42,6 @@ SCSP::SCSP(core::Scheduler &scheduler, core::Configuration::Audio &config)
     , m_scheduler(scheduler)
     , m_dsp(m_WRAM.data()) {
 
-    // Replicate interpolation mode to avoid an extra dereference in the hot path
-    config.interpolation.Observe(m_interpMode);
     config.threadedSCSP.Observe([&](bool value) { EnableThreading(value); });
 
     m_sampleTickEvent =
@@ -1271,16 +1269,9 @@ FORCE_INLINE void SCSP::SlotProcessStep4_2(Slot &slot) {}
 
 FORCE_INLINE void SCSP::SlotProcessStep4_4(Slot &slot) {
     if (slot.soundSource == Slot::SoundSource::SoundRAM) {
-        switch (m_interpMode) {
-        case core::config::audio::SampleInterpolationMode::NearestNeighbor: slot.output = slot.sample1; break;
-        case core::config::audio::SampleInterpolationMode::Linear: //
-        {
-            const sint32 currPhase = slot.reverse ? ~slot.currPhase : slot.currPhase;
-            const sint32 phase = ((currPhase >> 8) & 0x3F) + ((slot.modulation & 0x1F) << 1);
-            slot.output = slot.sample1 + (((slot.sample2 - slot.sample1) * (phase & 0x3F)) >> 6);
-            break;
-        }
-        }
+        const sint32 currPhase = slot.reverse ? ~slot.currPhase : slot.currPhase;
+        const sint32 phase = ((currPhase >> 8) & 0x3F) + ((slot.modulation & 0x1F) << 1);
+        slot.output = slot.sample1 + (((slot.sample2 - slot.sample1) * (phase & 0x3F)) >> 6);
     } else {
         slot.output = slot.sample1;
     }

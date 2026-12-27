@@ -36,7 +36,6 @@ namespace settings::video {
 
 namespace settings::audio {
 
-    void InterpolationMode(SharedContext &ctx);
     void StepGranularity(SharedContext &ctx);
     void ThreadedSCSP(SharedContext &ctx);
 
