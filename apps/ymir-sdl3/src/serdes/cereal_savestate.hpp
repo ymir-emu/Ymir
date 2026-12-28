@@ -36,7 +36,8 @@ namespace ymir::savestate {
 //  16 = 0.4.0-dev  (aae1dbef2cdba5b2666ba6e5a95f29b7ca9e8b53)
 //  17 = 0.4.0
 //  18 = 0.4.2
-inline constexpr uint32 kVersion = 18;
+//  19 = 0.4.4
+inline constexpr uint32 kVersion = 19;
 
 } // namespace ymir::savestate
 
@@ -80,6 +81,9 @@ void serialize(Archive &ar, SystemSaveState &s) {
 
 template <class Archive>
 void serialize(Archive &ar, SH2SaveState &s, const uint32 version) {
+    // v19:
+    // - New fields
+    //   - bool maUsed = false
     // v13:
     // - New fields
     //   - uint32 fetchedOpcodes = 0
@@ -105,6 +109,11 @@ void serialize(Archive &ar, SH2SaveState &s, const uint32 version) {
     } else {
         s.forceFetchOpcodes = true;
         s.wbReg = 0;
+    }
+    if (version >= 19) {
+        ar(s.maUsed);
+    } else {
+        s.maUsed = false;
     }
     ar(s.bsc, s.dmac);
     serialize(ar, s.wdt, version);

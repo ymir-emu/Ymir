@@ -722,6 +722,13 @@ private:
     template <std::integral... Ts>
     uint64 WritebackCycles(Ts... regs);
 
+    // MA stage is used by previous instruction.
+    // Enables check for MA/IF contention on the next instruction.
+    bool m_maUsed = false;
+
+    // Computes the number of extra cycles taken by MA/IF contention.
+    uint64 MAIFContentionCycles();
+
     // -------------------------------------------------------------------------
     // Memory accessors
 

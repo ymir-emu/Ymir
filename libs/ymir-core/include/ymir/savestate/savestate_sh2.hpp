@@ -28,6 +28,7 @@ struct SH2SaveState {
     bool forceFetchOpcodes; // for compatibility with older save states
 
     uint8 wbReg;
+    bool maUsed;
 
     struct BSC {
         uint16 BCR1;

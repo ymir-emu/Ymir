@@ -359,6 +359,7 @@ void SH2::Reset(bool hard, bool watchdogInitiated) {
     R[15] = MemReadLong<false>(0x00000004);
 
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
 
     // On-chip registers
     BCR1.u15 = 0x03F0;
@@ -565,6 +566,7 @@ void SH2::SaveState(savestate::SH2SaveState &state) const {
     state.fetchedOpcodes = m_fetchedOpcodes;
     state.forceFetchOpcodes = false;
     state.wbReg = m_wbReg;
+    state.maUsed = m_maUsed;
 
     state.bsc.BCR1 = BCR1.u16;
     state.bsc.BCR2 = BCR2.u16;
@@ -605,6 +607,7 @@ void SH2::LoadState(const savestate::SH2SaveState &state) {
     m_intrFlags.allow = state.intrAllow;
     m_fetchedOpcodes = state.fetchedOpcodes;
     m_wbReg = state.wbReg;
+    m_maUsed = state.maUsed;
 
     BCR1.u15 = state.bsc.BCR1; // Do not change the MASTER bit
     BCR2.u16 = state.bsc.BCR2;
@@ -1910,6 +1913,12 @@ FORCE_INLINE uint64 SH2::WritebackCycles(Ts... regs) {
     return ((regs == m_wbReg) || ...) ? 1 : 0;
 }
 
+FORCE_INLINE uint64 SH2::MAIFContentionCycles() {
+    const uint64 cycles = m_maUsed && !bit::test<1>(PC) ? 1u : 0u;
+    m_maUsed = false;
+    return cycles;
+}
+
 FLATTEN FORCE_INLINE bool SH2::IsDMATransferActive(const DMAChannel &ch) const {
     // AE never occurs and NMIF is never set, so both checks can be safely skipped
     return ch.IsEnabled() && DMAOR.DME /*&& !DMAOR.NMIF && !DMAOR.AE*/;
@@ -2737,9 +2746,10 @@ template uint64 SH2::InterpretNext<true, true>();
 // nop
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::NOP() {
+    const uint64 cycles = MAIFContentionCycles() + 1;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
-    return 1;
+    return cycles;
 }
 
 // sleep
@@ -2764,6 +2774,7 @@ FORCE_INLINE uint64 SH2::SLEEP() {
         }
         m_sleep = true;
         m_wbReg = kWBRegNone;
+        m_maUsed = false;
     }
 
     return 3;
@@ -2773,10 +2784,10 @@ FORCE_INLINE uint64 SH2::SLEEP() {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOV(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -2786,11 +2797,13 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBL(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) + WritebackCycles(rm);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint8, false, emulateCache>(address);
     R[rn] = bit::sign_extend<8>(MemReadByte<emulateCache>(address));
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -2801,11 +2814,12 @@ FORCE_INLINE uint64 SH2::MOVWL(uint16 opcode) {
     const uint32 address = R[rm];
     uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = bit::sign_extend<16>(MemReadWord<emulateCache>(address));
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2817,11 +2831,12 @@ FORCE_INLINE uint64 SH2::MOVLL(uint16 opcode) {
     const uint32 address = R[rm];
     uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = MemReadLong<emulateCache>(address);
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2831,11 +2846,13 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBL0(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rm] + R[0];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) + WritebackCycles(rm, 0);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm, 0)) + AccessCycles<uint8, false, emulateCache>(address);
     R[rn] = bit::sign_extend<8>(MemReadByte<emulateCache>(address));
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -2846,11 +2863,12 @@ FORCE_INLINE uint64 SH2::MOVWL0(uint16 opcode) {
     const uint32 address = R[rm] + R[0];
     uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, 0));
         R[rn] = bit::sign_extend<16>(MemReadWord<emulateCache>(address));
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, 0);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2862,11 +2880,12 @@ FORCE_INLINE uint64 SH2::MOVLL0(uint16 opcode) {
     const uint32 address = R[rm] + R[0];
     uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, 0));
         R[rn] = MemReadLong<emulateCache>(address);
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, 0);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2876,10 +2895,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBL4(uint16 opcode) {
     DECODE_MD(0u)
     const uint32 address = R[rm] + disp;
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint8, false, emulateCache>(address);
     R[0] = bit::sign_extend<8>(MemReadByte<emulateCache>(address));
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = 0;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -2888,12 +2909,13 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVWL4(uint16 opcode) {
     DECODE_MD(1u)
     const uint32 address = R[rm] + disp;
-    uint64 cycles = AccessCycles<uint16, false, emulateCache>(address) + WritebackCycles(rm);
+    uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[0] = bit::sign_extend<16>(MemReadWord<emulateCache>(address));
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = 0;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2903,13 +2925,14 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVLL4(uint16 opcode) {
     DECODE_NMD(2u)
     const uint32 address = R[rm] + disp;
-    uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
+    uint64 cycles = MAIFContentionCycles() + AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = MemReadLong<emulateCache>(address);
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2919,10 +2942,11 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBLG(uint16 opcode) {
     DECODE_D_U(0u);
     const uint32 address = GBR + disp;
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address);
+    const uint64 cycles = MAIFContentionCycles() + AccessCycles<uint8, false, emulateCache>(address);
     R[0] = bit::sign_extend<8>(MemReadByte<emulateCache>(address));
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = 0;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -2931,11 +2955,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVWLG(uint16 opcode) {
     DECODE_D_U(1u);
     const uint32 address = GBR + disp;
-    const uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
+    const uint64 cycles = MAIFContentionCycles() + AccessCycles<uint16, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), false)) [[likely]] {
         R[0] = bit::sign_extend<16>(MemReadWord<emulateCache>(address));
         AdvancePC<debug, emulateCache, delaySlot>();
         m_wbReg = 0;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2945,11 +2970,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVLLG(uint16 opcode) {
     DECODE_D_U(2u);
     const uint32 address = GBR + disp;
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
+    const uint64 cycles = MAIFContentionCycles() + AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
         R[0] = MemReadLong<emulateCache>(address);
         AdvancePC<debug, emulateCache, delaySlot>();
         m_wbReg = 0;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2959,12 +2985,14 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBM(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rn] - 1;
-    const uint64 cycles = AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(rm, rn);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + AccessCycles<uint8, true, emulateCache>(address);
     MemWriteByte<debug, emulateCache>(address, R[rm]);
     TracePushRegisterToStack<debug>(m_tracer, rn, rm, R[15], address);
     R[rn] = address;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -2975,12 +3003,13 @@ FORCE_INLINE uint64 SH2::MOVWM(uint16 opcode) {
     const uint32 address = R[rn] - 2;
     uint64 cycles = AccessCycles<uint16, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
         MemWriteWord<debug, emulateCache>(address, R[rm]);
         TracePushRegisterToStack<debug>(m_tracer, rn, rm, R[15], address);
         R[rn] = address;
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, rn);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -2992,12 +3021,13 @@ FORCE_INLINE uint64 SH2::MOVLM(uint16 opcode) {
     const uint32 address = R[rn] - 4;
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
         MemWriteLong<debug, emulateCache>(address, R[rm]);
         TracePushRegisterToStack<debug>(m_tracer, rn, rm, R[15], address);
         R[rn] = address;
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, rn);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3007,7 +3037,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBP(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) + WritebackCycles(rm);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint8, false, emulateCache>(address);
     R[rn] = bit::sign_extend<8>(MemReadByte<emulateCache>(address));
     if (rn != rm) {
         R[rm] += 1;
@@ -3016,6 +3047,7 @@ FORCE_INLINE uint64 SH2::MOVBP(uint16 opcode) {
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3026,6 +3058,7 @@ FORCE_INLINE uint64 SH2::MOVWP(uint16 opcode) {
     const uint32 address = R[rm];
     uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = bit::sign_extend<16>(MemReadWord<emulateCache>(address));
         if (rn != rm) {
             R[rm] += 2;
@@ -3033,8 +3066,8 @@ FORCE_INLINE uint64 SH2::MOVWP(uint16 opcode) {
         TracePopFromStack<debug>(m_tracer, rm, R[15]);
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3046,6 +3079,7 @@ FORCE_INLINE uint64 SH2::MOVLP(uint16 opcode) {
     const uint32 address = R[rm];
     uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = MemReadLong<emulateCache>(address);
         if (rn != rm) {
             R[rm] += 4;
@@ -3053,8 +3087,8 @@ FORCE_INLINE uint64 SH2::MOVLP(uint16 opcode) {
         TracePopFromStack<debug>(m_tracer, rm, R[15]);
         TraceChangeStack<debug>(m_tracer, rn, R[15]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm);
         m_wbReg = rn;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3064,10 +3098,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBS(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(rm, rn);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + AccessCycles<uint8, true, emulateCache>(address);
     MemWriteByte<debug, emulateCache>(address, R[rm]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3078,10 +3114,11 @@ FORCE_INLINE uint64 SH2::MOVWS(uint16 opcode) {
     const uint32 address = R[rn];
     uint64 cycles = AccessCycles<uint16, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
         MemWriteWord<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, rn);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3093,10 +3130,11 @@ FORCE_INLINE uint64 SH2::MOVLS(uint16 opcode) {
     const uint32 address = R[rn];
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
         MemWriteLong<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, rn);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3106,10 +3144,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBS0(uint16 opcode) {
     DECODE_NM
     const uint32 address = R[rn] + R[0];
-    const uint64 cycles = AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(rn, 0);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn, 0)) + AccessCycles<uint8, true, emulateCache>(address);
     MemWriteByte<debug, emulateCache>(address, R[rm]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3120,10 +3160,11 @@ FORCE_INLINE uint64 SH2::MOVWS0(uint16 opcode) {
     const uint32 address = R[rn] + R[0];
     uint64 cycles = AccessCycles<uint16, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, 0));
         MemWriteWord<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rn, 0);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3135,10 +3176,11 @@ FORCE_INLINE uint64 SH2::MOVLS0(uint16 opcode) {
     const uint32 address = R[rn] + R[0];
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, 0));
         MemWriteLong<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rn, 0);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3148,10 +3190,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBS4(uint16 opcode) {
     DECODE_ND4(0u)
     const uint32 address = R[rn] + disp;
-    const uint64 cycles = AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(rn, 0);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn, 0)) + AccessCycles<uint8, true, emulateCache>(address);
     MemWriteByte<debug, emulateCache>(address, R[0]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3162,10 +3206,11 @@ FORCE_INLINE uint64 SH2::MOVWS4(uint16 opcode) {
     const uint32 address = R[rn] + disp;
     uint64 cycles = AccessCycles<uint16, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, 0));
         MemWriteWord<debug, emulateCache>(address, R[0]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rn, 0);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3177,10 +3222,11 @@ FORCE_INLINE uint64 SH2::MOVLS4(uint16 opcode) {
     const uint32 address = R[rn] + disp;
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, 0));
         MemWriteLong<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(rm, rn);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3190,10 +3236,12 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVBSG(uint16 opcode) {
     DECODE_D_U(0u)
     const uint32 address = GBR + disp;
-    const uint64 cycles = AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(0)) + AccessCycles<uint8, true, emulateCache>(address);
     MemWriteByte<debug, emulateCache>(address, R[0]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3204,10 +3252,11 @@ FORCE_INLINE uint64 SH2::MOVWSG(uint16 opcode) {
     const uint32 address = GBR + disp;
     uint64 cycles = AccessCycles<uint16, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint16), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(0));
         MemWriteWord<debug, emulateCache>(address, R[0]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(0);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3219,10 +3268,11 @@ FORCE_INLINE uint64 SH2::MOVLSG(uint16 opcode) {
     const uint32 address = GBR + disp;
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(0));
         MemWriteLong<debug, emulateCache>(address, R[0]);
         AdvancePC<debug, emulateCache, delaySlot>();
-        cycles += WritebackCycles(0);
         m_wbReg = kWBRegNone;
+        m_maUsed = true;
     }
     return cycles;
 }
@@ -3231,10 +3281,10 @@ FORCE_INLINE uint64 SH2::MOVLSG(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVI(uint16 opcode) {
     DECODE_NI
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] = imm;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3245,11 +3295,12 @@ FORCE_INLINE uint64 SH2::MOVWI(uint16 opcode) {
     DECODE_ND8(1u)
     const uint32 pc = (delaySlot ? m_delaySlotTarget - 2u : PC);
     const uint32 address = pc + disp + 4u;
-    const uint64 cycles = AccessCycles<uint16, false, emulateCache>(address);
+    const uint64 cycles = MAIFContentionCycles() + AccessCycles<uint16, false, emulateCache>(address);
     R[rn] = bit::sign_extend<16>(MemReadWord<emulateCache, true>(address));
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3259,11 +3310,12 @@ FORCE_INLINE uint64 SH2::MOVLI(uint16 opcode) {
     DECODE_ND8(2u)
     const uint32 pc = (delaySlot ? m_delaySlotTarget - 2u : PC);
     const uint32 address = (pc & ~3u) + disp + 4u;
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
+    const uint64 cycles = MAIFContentionCycles() + AccessCycles<uint32, false, emulateCache>(address);
     R[rn] = MemReadLong<emulateCache, true>(address);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3273,9 +3325,9 @@ FORCE_INLINE uint64 SH2::MOVA(uint16 opcode) {
     DECODE_D_U(2u)
     const uint32 pc = (delaySlot ? m_delaySlotTarget - 2u : PC);
     const uint32 address = (pc & ~3u) + disp + 4u;
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     R[0] = address;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3284,10 +3336,10 @@ FORCE_INLINE uint64 SH2::MOVA(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVT(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] = SR.T;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3295,29 +3347,31 @@ FORCE_INLINE uint64 SH2::MOVT(uint16 opcode) {
 // clrt
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CLRT() {
+    const uint64 cycles = MAIFContentionCycles() + 1;
     SR.T = 0;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
-    return 1;
+    return cycles;
 }
 
 // sett
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SETT() {
+    const uint64 cycles = MAIFContentionCycles() + 1;
     SR.T = 1;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
-    return 1;
+    return cycles;
 }
 
 // exts.b Rm, Rn
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::EXTSB(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = bit::sign_extend<8>(R[rm]);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3326,10 +3380,10 @@ FORCE_INLINE uint64 SH2::EXTSB(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::EXTSW(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = bit::sign_extend<16>(R[rm]);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3338,10 +3392,10 @@ FORCE_INLINE uint64 SH2::EXTSW(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::EXTUB(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = R[rm] & 0xFF;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3350,10 +3404,10 @@ FORCE_INLINE uint64 SH2::EXTUB(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::EXTUW(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = R[rm] & 0xFFFF;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3362,12 +3416,12 @@ FORCE_INLINE uint64 SH2::EXTUW(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SWAPB(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp0 = R[rm] & 0xFFFF0000;
     const uint32 tmp1 = (R[rm] & 0xFF) << 8u;
     R[rn] = ((R[rm] >> 8u) & 0xFF) | tmp1 | tmp0;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3376,11 +3430,11 @@ FORCE_INLINE uint64 SH2::SWAPB(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SWAPW(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp = R[rm] >> 16u;
     R[rn] = (R[rm] << 16u) | tmp;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3389,10 +3443,10 @@ FORCE_INLINE uint64 SH2::SWAPW(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XTRCT(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = (R[rn] >> 16u) | (R[rm] << 16u);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3401,10 +3455,10 @@ FORCE_INLINE uint64 SH2::XTRCT(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCGBR(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm)) + 1;
     GBR = R[rm];
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3413,13 +3467,13 @@ FORCE_INLINE uint64 SH2::LDCGBR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCSR(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm)) + 1;
     SR.u32 = R[rm] & 0x000003F3;
     m_intrFlags = std::bit_cast<IntrFlags>(std::bit_cast<uint16>(IntrFlags{
         .pending = !delaySlot && INTC.pending.level > SR.ILevel,
         .allow = false,
     }));
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3428,10 +3482,10 @@ FORCE_INLINE uint64 SH2::LDCSR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCVBR(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm)) + 1;
     VBR = R[rm];
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3440,10 +3494,10 @@ FORCE_INLINE uint64 SH2::LDCVBR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSMACH(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm)) + 1;
     MAC.H = R[rm];
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3452,10 +3506,10 @@ FORCE_INLINE uint64 SH2::LDSMACH(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSMACL(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm)) + 1;
     MAC.L = R[rm];
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3464,10 +3518,10 @@ FORCE_INLINE uint64 SH2::LDSMACL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSPR(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, kWBRegPR)) + 1;
     PR = R[rm];
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, kWBRegPR) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3476,11 +3530,11 @@ FORCE_INLINE uint64 SH2::LDSPR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STCGBR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] = GBR;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3489,11 +3543,11 @@ FORCE_INLINE uint64 SH2::STCGBR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STCSR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] = SR.u32;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3502,11 +3556,11 @@ FORCE_INLINE uint64 SH2::STCSR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STCVBR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] = VBR;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3515,35 +3569,37 @@ FORCE_INLINE uint64 SH2::STCVBR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STSMACH(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = MAIFContentionCycles() + 1;
     R[rn] = MAC.H;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
-    return 1;
+    return cycles;
 }
 
 // sts MACL, Rn
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STSMACL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = MAIFContentionCycles() + 1;
     R[rn] = MAC.L;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
-    return 1;
+    return cycles;
 }
 
 // sts PR, Rn
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::STSPR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn, kWBRegPR)) + 1;
     R[rn] = PR;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn, kWBRegPR) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3553,13 +3609,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCMGBR(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address) + 2;
     GBR = MemReadLong<emulateCache>(address);
     R[rm] += 4;
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3568,7 +3626,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCMSR(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address) + 2;
     SR.u32 = MemReadLong<emulateCache>(address) & 0x000003F3;
     m_intrFlags = std::bit_cast<IntrFlags>(std::bit_cast<uint16>(IntrFlags{
         .pending = !delaySlot && INTC.pending.level > SR.ILevel,
@@ -3578,6 +3637,7 @@ FORCE_INLINE uint64 SH2::LDCMSR(uint16 opcode) {
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3586,13 +3646,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDCMVBR(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address) + 2;
     VBR = MemReadLong<emulateCache>(address);
     R[rm] += 4;
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3601,13 +3663,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSMMACH(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address);
     MAC.H = MemReadLong<emulateCache>(address);
     R[rm] += 4;
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3616,13 +3680,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSMMACL(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address);
     MAC.L = MemReadLong<emulateCache>(address);
     R[rm] += 4;
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3631,13 +3697,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::LDSMPR(uint16 opcode) {
     DECODE_M
     const uint32 address = R[rm];
-    const uint64 cycles = AccessCycles<uint32, false, emulateCache>(address) + WritebackCycles(rm);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rm)) + AccessCycles<uint32, false, emulateCache>(address);
     PR = MemReadLong<emulateCache>(address);
     R[rm] += 4;
     TracePopFromStack<debug>(m_tracer, rm, R[15]);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegPR;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3648,11 +3716,13 @@ FORCE_INLINE uint64 SH2::STCMGBR(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::GBR, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCycles<uint32, true, emulateCache>(address) + 2;
     MemWriteLong<debug, emulateCache>(address, GBR);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3663,11 +3733,13 @@ FORCE_INLINE uint64 SH2::STCMSR(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::SR, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCycles<uint32, true, emulateCache>(address) + 2;
     MemWriteLong<debug, emulateCache>(address, SR.u32);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3678,11 +3750,13 @@ FORCE_INLINE uint64 SH2::STCMVBR(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::VBR, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCycles<uint32, true, emulateCache>(address) + 2;
     MemWriteLong<debug, emulateCache>(address, VBR);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3693,11 +3767,13 @@ FORCE_INLINE uint64 SH2::STSMMACH(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::MACH, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCycles<uint32, true, emulateCache>(address);
     MemWriteLong<debug, emulateCache>(address, MAC.H);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3708,11 +3784,13 @@ FORCE_INLINE uint64 SH2::STSMMACL(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::MACL, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn);
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCycles<uint32, true, emulateCache>(address);
     MemWriteLong<debug, emulateCache>(address, MAC.L);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3723,11 +3801,13 @@ FORCE_INLINE uint64 SH2::STSMPR(uint16 opcode) {
     R[rn] -= 4;
     TracePushToStack<debug>(m_tracer, rn, debug::SH2StackValueType::PR, R[15]);
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCycles<uint32, true, emulateCache>(address) + WritebackCycles(rn, kWBRegPR);
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn, kWBRegPR)) +
+                          AccessCycles<uint32, true, emulateCache>(address);
     MemWriteLong<debug, emulateCache>(address, PR);
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3735,11 +3815,11 @@ FORCE_INLINE uint64 SH2::STSMPR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ADD(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 newValue = R[rn] + R[rm];
     TraceResizeStack<debug>(m_tracer, rn, R[15], newValue);
     R[rn] = newValue;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3748,11 +3828,11 @@ FORCE_INLINE uint64 SH2::ADD(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ADDI(uint16 opcode) {
     DECODE_NI
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     const uint32 newValue = R[rn] + imm;
     TraceResizeStack<debug>(m_tracer, rn, R[15], newValue);
     R[rn] = newValue;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3761,6 +3841,7 @@ FORCE_INLINE uint64 SH2::ADDI(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ADDC(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp1 = R[rn] + R[rm];
     const uint32 tmp0 = R[rn];
     const uint32 newValue = tmp1 + SR.T;
@@ -3768,7 +3849,6 @@ FORCE_INLINE uint64 SH2::ADDC(uint16 opcode) {
     R[rn] = newValue;
     SR.T = (tmp0 > tmp1) || (tmp1 > R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3777,6 +3857,7 @@ FORCE_INLINE uint64 SH2::ADDC(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ADDV(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const bool dst = static_cast<sint32>(R[rn]) < 0;
     const bool src = static_cast<sint32>(R[rm]) < 0;
 
@@ -3789,7 +3870,6 @@ FORCE_INLINE uint64 SH2::ADDV(uint16 opcode) {
     SR.T = (src == dst) & ans;
 
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3798,10 +3878,10 @@ FORCE_INLINE uint64 SH2::ADDV(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::AND(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] &= R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3810,9 +3890,9 @@ FORCE_INLINE uint64 SH2::AND(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ANDI(uint16 opcode) {
     DECODE_I_U(0u)
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     R[0] &= imm;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3822,13 +3902,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ANDM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
-                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) +
+                          AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp &= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3836,10 +3918,10 @@ FORCE_INLINE uint64 SH2::ANDM(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::NEG(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = -R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3848,12 +3930,12 @@ FORCE_INLINE uint64 SH2::NEG(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::NEGC(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp = -R[rm];
     R[rn] = tmp - SR.T;
     SR.T = (0 < tmp) || (tmp < R[rn]);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3862,10 +3944,10 @@ FORCE_INLINE uint64 SH2::NEGC(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::NOT(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] = ~R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3874,10 +3956,10 @@ FORCE_INLINE uint64 SH2::NOT(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::OR(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] |= R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3886,9 +3968,9 @@ FORCE_INLINE uint64 SH2::OR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ORI(uint16 opcode) {
     DECODE_I_U(0u)
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     R[0] |= imm;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3898,13 +3980,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
-                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) +
+                          AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp |= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3912,12 +3996,12 @@ FORCE_INLINE uint64 SH2::ORM(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ROTCL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     const bool tmp = R[rn] >> 31u;
     R[rn] = (R[rn] << 1u) | SR.T;
     SR.T = tmp;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3926,12 +4010,12 @@ FORCE_INLINE uint64 SH2::ROTCL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ROTCR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     const bool tmp = R[rn] & 1u;
     R[rn] = (R[rn] >> 1u) | (SR.T << 31u);
     SR.T = tmp;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3940,11 +4024,11 @@ FORCE_INLINE uint64 SH2::ROTCR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ROTL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] >> 31u;
     R[rn] = (R[rn] << 1u) | SR.T;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3953,11 +4037,11 @@ FORCE_INLINE uint64 SH2::ROTL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::ROTR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] & 1u;
     R[rn] = (R[rn] >> 1u) | (SR.T << 31u);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3966,11 +4050,11 @@ FORCE_INLINE uint64 SH2::ROTR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHAL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] >> 31u;
     R[rn] <<= 1u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3979,11 +4063,11 @@ FORCE_INLINE uint64 SH2::SHAL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHAR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] & 1u;
     R[rn] = static_cast<sint32>(R[rn]) >> 1;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -3992,11 +4076,11 @@ FORCE_INLINE uint64 SH2::SHAR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] >> 31u;
     R[rn] <<= 1u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4005,10 +4089,10 @@ FORCE_INLINE uint64 SH2::SHLL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLL2(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] <<= 2u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4017,10 +4101,10 @@ FORCE_INLINE uint64 SH2::SHLL2(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLL8(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] <<= 8u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4029,10 +4113,10 @@ FORCE_INLINE uint64 SH2::SHLL8(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLL16(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] <<= 16u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4041,11 +4125,11 @@ FORCE_INLINE uint64 SH2::SHLL16(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLR(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = R[rn] & 1u;
     R[rn] >>= 1u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4054,10 +4138,10 @@ FORCE_INLINE uint64 SH2::SHLR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLR2(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] >>= 2u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4066,10 +4150,10 @@ FORCE_INLINE uint64 SH2::SHLR2(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLR8(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] >>= 8u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4078,10 +4162,10 @@ FORCE_INLINE uint64 SH2::SHLR8(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SHLR16(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     R[rn] >>= 16u;
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4090,11 +4174,11 @@ FORCE_INLINE uint64 SH2::SHLR16(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SUB(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 newValue = R[rn] - R[rm];
     TraceResizeStack<debug>(m_tracer, rn, R[15], newValue);
     R[rn] = newValue;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4103,6 +4187,7 @@ FORCE_INLINE uint64 SH2::SUB(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SUBC(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp1 = R[rn] - R[rm];
     const uint32 tmp0 = R[rn];
     const uint32 newValue = tmp1 - SR.T;
@@ -4111,7 +4196,6 @@ FORCE_INLINE uint64 SH2::SUBC(uint16 opcode) {
     SR.T = (tmp0 < tmp1) || (tmp1 < R[rn]);
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4120,6 +4204,7 @@ FORCE_INLINE uint64 SH2::SUBC(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::SUBV(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const bool dst = static_cast<sint32>(R[rn]) < 0;
     const bool src = static_cast<sint32>(R[rm]) < 0;
     const uint32 newValue = R[rn] - R[rm];
@@ -4132,7 +4217,6 @@ FORCE_INLINE uint64 SH2::SUBV(uint16 opcode) {
     SR.T = (src != dst) & ans;
 
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4141,10 +4225,10 @@ FORCE_INLINE uint64 SH2::SUBV(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XOR(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     R[rn] ^= R[rm];
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4153,9 +4237,9 @@ FORCE_INLINE uint64 SH2::XOR(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XORI(uint16 opcode) {
     DECODE_I_U(0u)
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     R[0] ^= imm;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4165,13 +4249,15 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::XORM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) +
-                          AccessCycles<uint8, true, emulateCache>(address) + WritebackCycles(0) + 1;
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) +
+                          AccessCycles<uint8, false, emulateCache>(address) +
+                          AccessCycles<uint8, true, emulateCache>(address) + 1;
     uint8 tmp = MemReadByte<emulateCache>(address);
     tmp ^= imm;
     MemWriteByte<debug, emulateCache>(address, tmp);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4179,11 +4265,11 @@ FORCE_INLINE uint64 SH2::XORM(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DT(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     TraceResizeStack<debug>(m_tracer, rn, R[15], R[15] - 1);
     --R[rn];
     SR.T = R[rn] == 0;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4191,10 +4277,11 @@ FORCE_INLINE uint64 SH2::DT(uint16 opcode) {
 // clrmac
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CLRMAC() {
+    const uint64 cycles = MAIFContentionCycles() + 1;
     MAC.u64 = 0;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
-    return 1;
+    return cycles;
 }
 
 // mac.w @Rm+, @Rn+
@@ -4202,8 +4289,10 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MACW(uint16 opcode) {
     DECODE_NM
 
+    uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
+
     const uint32 address2 = R[rn];
-    uint64 cycles = AccessCycles<uint16, false, emulateCache>(address2);
+    cycles += AccessCycles<uint16, false, emulateCache>(address2);
     const sint32 op2 = static_cast<sint16>(MemReadWord<emulateCache>(address2));
     R[rn] += 2;
     TracePopFromStack<debug>(m_tracer, rn, R[15]);
@@ -4229,8 +4318,8 @@ FORCE_INLINE uint64 SH2::MACW(uint16 opcode) {
     }
 
     AdvancePC<debug, emulateCache, delaySlot>();
-    cycles += WritebackCycles(rm, rn);
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles + 1; // TODO: where does the + 1 come from?
 }
 
@@ -4239,8 +4328,10 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MACL(uint16 opcode) {
     DECODE_NM
 
+    uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn));
+
     const uint32 address2 = R[rn];
-    uint64 cycles = AccessCycles<uint32, false, emulateCache>(address2);
+    cycles += AccessCycles<uint32, false, emulateCache>(address2);
     const sint64 op2 = static_cast<sint64>(static_cast<sint32>(MemReadLong<emulateCache>(address2)));
     R[rn] += 4;
     TracePopFromStack<debug>(m_tracer, rn, R[15]);
@@ -4263,8 +4354,8 @@ FORCE_INLINE uint64 SH2::MACL(uint16 opcode) {
     MAC.u64 = result;
 
     AdvancePC<debug, emulateCache, delaySlot>();
-    cycles += WritebackCycles(rm, rn);
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles + 1; // TODO: where does the + 1 come from?
 }
 
@@ -4272,9 +4363,10 @@ FORCE_INLINE uint64 SH2::MACL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MULL(uint16 opcode) {
     DECODE_NM
+    // TODO: 2 to 4 cycles, but how is that decided?
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 3;
     MAC.L = R[rm] * R[rn];
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 3; // TODO: 2 to 4, but how is that decided?
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4283,9 +4375,9 @@ FORCE_INLINE uint64 SH2::MULL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MULS(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     MAC.L = bit::sign_extend<16>(R[rm]) * bit::sign_extend<16>(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4294,10 +4386,10 @@ FORCE_INLINE uint64 SH2::MULS(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MULU(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     auto cast = [](uint32 val) { return static_cast<uint32>(static_cast<uint16>(val)); };
     MAC.L = cast(R[rm]) * cast(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4306,10 +4398,11 @@ FORCE_INLINE uint64 SH2::MULU(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DMULS(uint16 opcode) {
     DECODE_NM
+    // TODO: 2 to 4 cycles, but how is that decided?
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 3;
     auto cast = [](uint32 val) { return static_cast<sint64>(static_cast<sint32>(val)); };
     MAC.u64 = cast(R[rm]) * cast(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 3; // TODO: 2 to 4, but how is that decided?
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4318,9 +4411,10 @@ FORCE_INLINE uint64 SH2::DMULS(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DMULU(uint16 opcode) {
     DECODE_NM
+    // TODO: 2 to 4 cycles, but how is that decided?
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 3;
     MAC.u64 = static_cast<uint64>(R[rm]) * static_cast<uint64>(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 3; // TODO: 2 to 4, but how is that decided?
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4329,11 +4423,11 @@ FORCE_INLINE uint64 SH2::DMULU(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DIV0S(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.M = static_cast<sint32>(R[rm]) < 0;
     SR.Q = static_cast<sint32>(R[rn]) < 0;
     SR.T = SR.M != SR.Q;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4341,18 +4435,20 @@ FORCE_INLINE uint64 SH2::DIV0S(uint16 opcode) {
 // div0u
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DIV0U() {
+    const uint64 cycles = MAIFContentionCycles() + 1;
     SR.M = 0;
     SR.Q = 0;
     SR.T = 0;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
-    return 1;
+    return cycles;
 }
 
 // div1 Rm, Rn
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::DIV1(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const bool oldQ = SR.Q;
     const bool M = SR.M;
     bool Q = oldQ;
@@ -4386,7 +4482,6 @@ FORCE_INLINE uint64 SH2::DIV1(uint16 opcode) {
     TraceChangeStack<debug>(m_tracer, rn, R[15]);
 
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4395,9 +4490,9 @@ FORCE_INLINE uint64 SH2::DIV1(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPIM(uint16 opcode) {
     DECODE_I_S(0)
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     SR.T = static_cast<sint32>(R[0]) == imm;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4406,9 +4501,9 @@ FORCE_INLINE uint64 SH2::CMPIM(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPEQ(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = R[rn] == R[rm];
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4417,9 +4512,9 @@ FORCE_INLINE uint64 SH2::CMPEQ(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPGE(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = static_cast<sint32>(R[rn]) >= static_cast<sint32>(R[rm]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4428,9 +4523,9 @@ FORCE_INLINE uint64 SH2::CMPGE(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPGT(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = static_cast<sint32>(R[rn]) > static_cast<sint32>(R[rm]);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4439,9 +4534,9 @@ FORCE_INLINE uint64 SH2::CMPGT(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPHI(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = R[rn] > R[rm];
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4450,9 +4545,9 @@ FORCE_INLINE uint64 SH2::CMPHI(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPHS(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = R[rn] >= R[rm];
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4461,9 +4556,9 @@ FORCE_INLINE uint64 SH2::CMPHS(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPPL(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = static_cast<sint32>(R[rn]) > 0;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4472,9 +4567,9 @@ FORCE_INLINE uint64 SH2::CMPPL(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPPZ(uint16 opcode) {
     DECODE_N
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rn)) + 1;
     SR.T = static_cast<sint32>(R[rn]) >= 0;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4483,6 +4578,7 @@ FORCE_INLINE uint64 SH2::CMPPZ(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::CMPSTR(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     const uint32 tmp = R[rm] ^ R[rn];
     const uint8 hh = tmp >> 24u;
     const uint8 hl = tmp >> 16u;
@@ -4490,7 +4586,6 @@ FORCE_INLINE uint64 SH2::CMPSTR(uint16 opcode) {
     const uint8 ll = tmp >> 0u;
     SR.T = !(hh && hl && lh && ll);
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4500,7 +4595,8 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::TAS(uint16 opcode) {
     DECODE_N
     const uint32 address = R[rn];
-    const uint64 cycles = AccessCyclesRMWByte<emulateCache>(address) + WritebackCycles(rn) + 4;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(rn)) + AccessCyclesRMWByte<emulateCache>(address) + 4;
     // TODO: enable bus lock on this read
     const uint8 tmp = MemReadByte<false, true>(address);
     SR.T = tmp == 0;
@@ -4509,6 +4605,7 @@ FORCE_INLINE uint64 SH2::TAS(uint16 opcode) {
 
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4516,9 +4613,9 @@ FORCE_INLINE uint64 SH2::TAS(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::TST(uint16 opcode) {
     DECODE_NM
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(rm, rn)) + 1;
     SR.T = (R[rn] & R[rm]) == 0;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(rm, rn) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4527,9 +4624,9 @@ FORCE_INLINE uint64 SH2::TST(uint16 opcode) {
 template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::TSTI(uint16 opcode) {
     DECODE_I_U(0u)
+    const uint64 cycles = std::max(MAIFContentionCycles(), WritebackCycles(0)) + 1;
     SR.T = (R[0] & imm) == 0;
     AdvancePC<debug, emulateCache, delaySlot>();
-    const uint64 cycles = WritebackCycles(0) + 1;
     m_wbReg = kWBRegNone;
     return cycles;
 }
@@ -4539,11 +4636,13 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::TSTM(uint16 opcode) {
     DECODE_I_U(0u)
     const uint32 address = GBR + R[0];
-    const uint64 cycles = AccessCycles<uint8, false, emulateCache>(address) + WritebackCycles(0) + 2;
+    const uint64 cycles =
+        std::max(MAIFContentionCycles(), WritebackCycles(0)) + AccessCycles<uint8, false, emulateCache>(address) + 2;
     const uint8 tmp = MemReadByte<emulateCache>(address);
     SR.T = (tmp & imm) == 0;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4552,15 +4651,16 @@ template <bool debug, bool emulateCache>
 FORCE_INLINE uint64 SH2::BF(uint16 opcode) {
     DECODE_D_S(1)
     m_wbReg = kWBRegNone;
+    const uint64 maifCycles = MAIFContentionCycles();
     if (!SR.T) {
         const uint32 target = PC + disp + 4;
         TraceBranch<debug>(m_tracer, PC, target);
         PC = target;
         RefillPipeline<emulateCache>();
-        return 3;
+        return maifCycles + 3;
     } else {
         PC += 2;
-        return 1;
+        return maifCycles + 1;
     }
 }
 
@@ -4568,14 +4668,16 @@ FORCE_INLINE uint64 SH2::BF(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::BFS(uint16 opcode) {
     DECODE_D_S(1)
+    uint64 cycles = MAIFContentionCycles() + 1;
     if (!SR.T) {
+        ++cycles;
         const uint32 target = PC + disp + 4;
         TraceBranchDelay<debug>(m_tracer, target);
         SetupDelaySlot(target);
     }
     PC += 2;
     m_wbReg = kWBRegNone;
-    return !SR.T ? 2 : 1;
+    return cycles;
 }
 
 // bt <label>
@@ -4583,15 +4685,16 @@ template <bool debug, bool emulateCache>
 FORCE_INLINE uint64 SH2::BT(uint16 opcode) {
     DECODE_D_S(1)
     m_wbReg = kWBRegNone;
+    const uint64 maifCycles = MAIFContentionCycles();
     if (SR.T) {
         const uint32 target = PC + disp + 4;
         TraceBranch<debug>(m_tracer, PC, target);
         PC = target;
         RefillPipeline<emulateCache>();
-        return 3;
+        return maifCycles + 3;
     } else {
         PC += 2;
-        return 1;
+        return maifCycles + 1;
     }
 }
 
@@ -4599,14 +4702,16 @@ FORCE_INLINE uint64 SH2::BT(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::BTS(uint16 opcode) {
     DECODE_D_S(1)
+    uint64 cycles = MAIFContentionCycles() + 1;
     if (SR.T) {
+        ++cycles;
         const uint32 target = PC + disp + 4;
         TraceBranchDelay<debug>(m_tracer, target);
         SetupDelaySlot(target);
     }
     PC += 2;
     m_wbReg = kWBRegNone;
-    return SR.T ? 2 : 1;
+    return cycles;
 }
 
 // bra <label>
@@ -4618,6 +4723,7 @@ FORCE_INLINE uint64 SH2::BRA(uint16 opcode) {
     SetupDelaySlot(target);
     PC += 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return 2;
 }
 
@@ -4625,12 +4731,13 @@ FORCE_INLINE uint64 SH2::BRA(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::BRAF(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = WritebackCycles(rm) + 2;
     const uint32 target = PC + R[rm] + 4;
     TraceBranchDelay<debug>(m_tracer, target);
     SetupDelaySlot(target);
     PC += 2;
-    const uint64 cycles = WritebackCycles(rm) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4638,13 +4745,14 @@ FORCE_INLINE uint64 SH2::BRAF(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::BSR(uint16 opcode) {
     DECODE_D12(1)
+    const uint64 cycles = WritebackCycles(kWBRegPR) + 2;
     PR = PC + 4;
     const uint32 target = PC + disp + 4;
     TraceCall<debug>(m_tracer, target);
     SetupDelaySlot(target);
     PC += 2;
-    const uint64 cycles = WritebackCycles(kWBRegPR) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4652,13 +4760,14 @@ FORCE_INLINE uint64 SH2::BSR(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::BSRF(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = WritebackCycles(rm, kWBRegPR) + 2;
     PR = PC + 4;
     const uint32 target = PC + R[rm] + 4;
     TraceCall<debug>(m_tracer, target);
     SetupDelaySlot(target);
     PC += 2;
-    const uint64 cycles = WritebackCycles(rm, kWBRegPR) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4666,12 +4775,13 @@ FORCE_INLINE uint64 SH2::BSRF(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::JMP(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = WritebackCycles(rm) + 2;
     const uint32 target = R[rm];
     TraceBranchDelay<debug>(m_tracer, target);
     SetupDelaySlot(R[rm]);
     PC += 2;
-    const uint64 cycles = WritebackCycles(rm) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4679,13 +4789,14 @@ FORCE_INLINE uint64 SH2::JMP(uint16 opcode) {
 template <bool debug>
 FORCE_INLINE uint64 SH2::JSR(uint16 opcode) {
     DECODE_M
+    const uint64 cycles = WritebackCycles(rm, kWBRegPR) + 2;
     PR = PC + 4;
     const uint32 target = R[rm];
     TraceCall<debug>(m_tracer, target);
     SetupDelaySlot(target);
     PC += 2;
-    const uint64 cycles = WritebackCycles(rm, kWBRegPR) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4709,6 +4820,7 @@ FORCE_INLINE uint64 SH2::TRAPA(uint16 opcode) {
     R[15] -= 8;
     devlog::trace<grp::intr>(m_logPrefix, "[PC = {:08X}] Entering TRAPA handler", PC);
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
@@ -4728,17 +4840,19 @@ FORCE_INLINE uint64 SH2::RTE() {
     devlog::trace<grp::intr>(m_logPrefix, "[PC = {:08X}] Returning from exception handler, PC -> {:08X}", PC,
                              m_delaySlotTarget);
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
 // rts
 template <bool debug>
 FORCE_INLINE uint64 SH2::RTS() {
+    const uint64 cycles = WritebackCycles(kWBRegPR) + 2;
     TraceReturn<debug>(m_tracer, PR);
     SetupDelaySlot(PR);
     PC += 2;
-    const uint64 cycles = WritebackCycles(kWBRegPR) + 2;
     m_wbReg = kWBRegNone;
+    m_maUsed = false;
     return cycles;
 }
 
