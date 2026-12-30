@@ -3222,7 +3222,7 @@ FORCE_INLINE uint64 SH2::MOVLS4(uint16 opcode) {
     const uint32 address = R[rn] + disp;
     uint64 cycles = AccessCycles<uint32, true, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), true)) [[likely]] {
-        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, 0));
+        cycles += std::max(MAIFContentionCycles(), WritebackCycles(rn, rm));
         MemWriteLong<debug, emulateCache>(address, R[rm]);
         AdvancePC<debug, emulateCache, delaySlot>();
         m_wbReg = kWBRegNone;
