@@ -3499,6 +3499,7 @@ FORCE_INLINE uint64 SH2::LDSMACH(uint16 opcode) {
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3511,6 +3512,7 @@ FORCE_INLINE uint64 SH2::LDSMACL(uint16 opcode) {
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3575,6 +3577,7 @@ FORCE_INLINE uint64 SH2::STSMACH(uint16 opcode) {
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -3588,6 +3591,7 @@ FORCE_INLINE uint64 SH2::STSMACL(uint16 opcode) {
     m_intrFlags.allow = false;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = rn;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4281,6 +4285,7 @@ FORCE_INLINE uint64 SH2::CLRMAC() {
     MAC.u64 = 0;
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
