@@ -2925,7 +2925,7 @@ template <bool debug, bool emulateCache, bool delaySlot>
 FORCE_INLINE uint64 SH2::MOVLL4(uint16 opcode) {
     DECODE_NMD(2u)
     const uint32 address = R[rm] + disp;
-    uint64 cycles = MAIFContentionCycles() + AccessCycles<uint32, false, emulateCache>(address);
+    uint64 cycles = AccessCycles<uint32, false, emulateCache>(address);
     if (!m_bus.IsBusWait(address, sizeof(uint32), false)) [[likely]] {
         cycles += std::max(MAIFContentionCycles(), WritebackCycles(rm));
         R[rn] = MemReadLong<emulateCache>(address);
