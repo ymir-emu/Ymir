@@ -4368,6 +4368,7 @@ FORCE_INLINE uint64 SH2::MULL(uint16 opcode) {
     MAC.L = R[rm] * R[rn];
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4379,6 +4380,7 @@ FORCE_INLINE uint64 SH2::MULS(uint16 opcode) {
     MAC.L = bit::sign_extend<16>(R[rm]) * bit::sign_extend<16>(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4391,6 +4393,7 @@ FORCE_INLINE uint64 SH2::MULU(uint16 opcode) {
     MAC.L = cast(R[rm]) * cast(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4404,6 +4407,7 @@ FORCE_INLINE uint64 SH2::DMULS(uint16 opcode) {
     MAC.u64 = cast(R[rm]) * cast(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
@@ -4416,6 +4420,7 @@ FORCE_INLINE uint64 SH2::DMULU(uint16 opcode) {
     MAC.u64 = static_cast<uint64>(R[rm]) * static_cast<uint64>(R[rn]);
     AdvancePC<debug, emulateCache, delaySlot>();
     m_wbReg = kWBRegNone;
+    m_maUsed = true;
     return cycles;
 }
 
