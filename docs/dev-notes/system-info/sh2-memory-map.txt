@@ -128,7 +128,7 @@ WCR    5555  5555
    1-0  W01-W00    01=CS0 uses external wait input with 1 wait
 
 MCR    0078  0070
-    15  TRP         0=SDRAM RAS precharge time of 1 cycle (one Tap cycle)
+    15  TRP         0=SDRAM RAS precharge time of 1 cycle (no Tap cycles because CAS latency is greater than 1)
     14  RCD         0=SDRAM RAS-CAS delay of 1 cycle (no TrW cycle between Tr and Tc)
     13  TRWL        0=SDRAM Write-precharge delay of 1 cycle (one Trwl cycle)
  12-11  TRAS1-0    00=SDRAM CAS-Before-RAS refresh RAS assert time of 2 cycles

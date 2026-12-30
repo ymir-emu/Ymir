@@ -1005,7 +1005,7 @@ FORCE_INLINE_EX uint64 SH2::AccessCycles(uint32 address) {
         if (address <= 0x5FF'FFFF) {
             return AccessCyclesCS12(address);
         }
-        return write ? 4u : 8u;
+        return write ? 4u : 7u;
     case 0b010: return 1u;       // associative purge
     case 0b011: return 1u;       // cache address array
     case 0b100: [[fallthrough]]; // cache data array
@@ -1031,7 +1031,7 @@ FORCE_INLINE_EX uint64 SH2::AccessCyclesRMWByte(uint32 address) {
         } else if (address <= 0x5FF'FFFF) {
             readCycles = AccessCyclesCS12(address);
         } else {
-            readCycles = 8u; // SDRAM read burst
+            readCycles = 7u; // SDRAM read burst
         }
         return readCycles + AccessCycles<uint8, true, emulateCache>(address);
     }
@@ -1050,7 +1050,7 @@ FORCE_INLINE_EX uint64 SH2::AccessCyclesCacheLineFill(uint32 address) {
         return 4 * AccessCyclesCS12(address);
     }
     // CS3 is SDRAM (HWRAM) -> 4x 32-bit burst read
-    return 8u;
+    return 7u;
 }
 
 // Standard Saturn timing configuration for CS0/CS1/CS2 (ordinary spaces): 1 wait state, external wait input enabled
