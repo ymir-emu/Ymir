@@ -61,10 +61,11 @@ struct FreeRunningTimer {
                 event = Event::OVI;
             }
         }
-        if (static_cast<uint16>(OCRA - FRC) < steps) {
+        const uint16 deltaA = OCRA - FRC;
+        if (deltaA < steps) {
             FTCSR.OCFA = 1;
             if (FTCSR.CCLRA) {
-                nextFRC = 0;
+                nextFRC = steps - deltaA - 1;
             }
             if (TIER.OCIAE) {
                 event = Event::OCI;
