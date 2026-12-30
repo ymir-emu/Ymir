@@ -33,7 +33,6 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-22205G",   {.flags = Cart_DRAM8Mbit}}, // NOel 3 (Japan)
     {"T-20114G",   {.flags = Cart_DRAM8Mbit}}, // Pia Carrot e Youkoso!! 2 (Japan)
     {"T-3105G",    {.flags = Cart_DRAM8Mbit}}, // Real Bout Garou Densetsu (Japan)
-    {"T-99901G",   {.flags = Cart_DRAM8Mbit}}, // Real Bout Garou Densetsu Demo (Japan)
     {"T-3119G",    {.flags = Cart_DRAM8Mbit}}, // Real Bout Garou Densetsu Special (Japan)
     {"T-3116G",    {.flags = Cart_DRAM8Mbit}}, // Samurai Spirits - Amakusa Kourin (Japan)
     {"T-3104G",    {.flags = Cart_DRAM8Mbit}}, // Samurai Spirits - Zankurou Musouken (Japan)
@@ -150,6 +149,7 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
 
 static const std::unordered_map<XXH128Hash, GameInfo> kGameInfosByHash = {
     {MakeXXH128Hash(0xCFA7E24F43C986F7, 0x051DAF831876C5FD), {.flags = Cart_DRAM48Mbit}}, // Heart of Darkness (Japan) (Prototype)
+    {MakeXXH128Hash(0x1CA5BBEEDDE26CFB, 0x35022396BBABB48A), {.flags = Cart_DRAM8Mbit}},  // Real Bout Garou Densetsu Demo (Japan)
 };
 // clang-format on
 

@@ -10,6 +10,7 @@ Uses save state file version 18.
 
 ### Fixes
 
+- GameDB: Use game disc hash for Real Bout Garou Densetsu Demo's game-specific flags. Several homebrew apps reuse the same product code used by this demo.
 - GameDB: Slow down VDP1 to normal speed and stall VDP1 drawing on VRAM writes in Z to fix pause menu corruption. (#811)
 - GameDB: Stall VDP1 drawing on VRAM writes in Tokimeki Memorial - Forever with You to fix glitched sprites during intro animation.
 - SH-2: Properly reset FRC with FRT CCLRA resets when taking larger steps. (#989)
