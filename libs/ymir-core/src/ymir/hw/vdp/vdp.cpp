@@ -264,17 +264,6 @@ void VDP::MapMemory(sys::SH2Bus &bus) {
 
 void VDP::Advance(uint64 cycles) {
     if (m_VDP1CtlState.drawing) {
-        // HACK: give VDP1 way more cycles than needed to compensate for some optimizations not accounted for in VDP
-        // cost estimations
-        // TODO: include cycle counts for:
-        // - gouraud shading
-        // - transparent sprites
-        // - different costs for each command (untextured polygons are cheaper, for instance)
-        // TODO: pixel- and texel-level cycle counting
-        // - VRAM access penalties (for Mega Man X3)
-        // - high-speed shrink, end codes, user clipping (all of these reduce costs)
-        cycles <<= m_VDP1CyclesShift;
-
         // Apply timing penalty
         if (m_VDP1TimingPenaltyCycles > 0) {
             if (cycles <= m_VDP1TimingPenaltyCycles) {
@@ -1109,6 +1098,12 @@ FORCE_INLINE uint64 VDP::VDP1CalcCommandTiming(uint32 cmdAddress, VDP1Command::C
     const VDP1State state = m_state.state1;
 
     // HACK: rough cost estimates
+    // TODO: pixel- and texel-level cycle counting:
+    // - gouraud shading
+    // - transparent sprites
+    // - different costs for each command (untextured polygons are cheaper, for instance)
+    // - high-speed shrink, end codes, user clipping (all of these reduce costs)
+    // - VRAM access penalties (for Mega Man X3 and other games that write to VDP1 VRAM while VDP1 is drawing)
 
     auto lineTiming = [&](CoordS32 coordA, CoordS32 coordB) -> uint32 {
         LineStepper line{coordA, coordB};

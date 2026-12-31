@@ -203,15 +203,6 @@ public:
         return m_stallVDP1OnVRAMWrites;
     }
 
-    // Enable or disable VDP1 slowdown.
-    void SetSlowVDP1(bool enable) {
-        m_VDP1CyclesShift = enable ? 0 : 2;
-    }
-
-    bool IsSlowVDP1() const {
-        return m_VDP1CyclesShift == 0;
-    }
-
     // Enable or disable VDP1 command processing skip if the first 0x400 bytes are zeros.
     void SetSkipEmptyVDP1CommandTable(bool enable) {
         m_skipEmptyVDP1Table = enable;
@@ -489,7 +480,6 @@ private:
     uint64 m_VDP1TimingPenaltyCycles; // accumulated cycle penalty
     bool m_stallVDP1OnVRAMWrites = false;
     bool m_skipEmptyVDP1Table = false; // skip processing empty tables (first 0x400 bytes in VDP1 VRAM == 0x00)
-    uint64 m_VDP1CyclesShift = 2;
 
     void VDP1SwapFramebuffer();
     void VDP1BeginFrame();

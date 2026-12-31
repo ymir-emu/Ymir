@@ -48,11 +48,10 @@ struct GameInfo {
         FastBusTimings = BIT(4),                  ///< Fast bus timings required to fix stability issues
         FastMC68EC000 = BIT(5),                   ///< Overclocked MC68EC000 required to fix stability issues
         StallVDP1OnVRAMWrites = BIT(6),           ///< Stall/slow down VDP1 drawing on VDP1 VRAM writes
-        SlowVDP1 = BIT(7),                        ///< Slow down VDP1 processing overall
-        RelaxedVDP2BitmapCPAccessChecks = BIT(8), ///< Allow bitmap CP accesses during SH2 cycles
-        SkipEmptyVDP1Table = BIT(9),              ///< Skip VDP1 command processing if the top of the table is empty
-        VirtuaGunJitter = BIT(10),                ///< Add a bit of jitter to Virtua Gun coordinates
-        StallMSH2OnSSH2Start = BIT(11),           ///< Stall master SH-2 when starting slave SH-2
+        RelaxedVDP2BitmapCPAccessChecks = BIT(7), ///< Allow bitmap CP accesses during SH2 cycles
+        SkipEmptyVDP1Table = BIT(8),              ///< Skip VDP1 command processing if the top of the table is empty
+        VirtuaGunJitter = BIT(9),                 ///< Add a bit of jitter to Virtua Gun coordinates
+        StallMSH2OnSSH2Start = BIT(10),           ///< Stall master SH-2 when starting slave SH-2
 #undef BIT
 
         // Proper fixes for each flag:
@@ -62,9 +61,6 @@ struct GameInfo {
         // - FastBusTimings: advanced bus timing emulation
         // - FastMC68EC000: advanced bus timing emulation on the SH2 and SCSP sides, probably
         // - StallVDP1OnVRAMWrites: advanced bus timing emulation plus accurate VDP1 timings
-        // - SlowVDP1: accurate VDP1 timings
-        //   - note that having the flag enabled *is* the accurate choice, but is disabled by default because otherwise
-        //     VDP1 command timing estimates are too conservative, resulting in slow downs in many games
         // - RelaxedVDP2BitmapCPAccessChecks: in some cases, SCU DMA timings; generally speaking, advanced bus timings
         // - SkipEmptyVDP1Table: accurate VDP1 timings
         // - VirtuaGunJitter: not really a hack, but moreso a workaround for a finicky game that doesn't react well to

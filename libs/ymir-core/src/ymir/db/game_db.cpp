@@ -44,7 +44,7 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-1515G",    {.flags = Cart_DRAM8Mbit | ForceSH2Cache}}, // Waku Waku 7 (Japan)
 
     // FastBusTimings and FastMC68EC000 should be removed when overall timings are improved.
-    {"T-1245G", {.flags = Cart_DRAM32Mbit | SlowVDP1}}, // Dungeons and Dragons Collection (Japan) -- occasionally glitched sprites [SlowVDP1]
+    {"T-1245G", {.flags = Cart_DRAM32Mbit}}, // Dungeons and Dragons Collection (Japan)
     {"T-1248G", {.flags = Cart_DRAM32Mbit}}, // Final Fight Revenge (Japan)
     {"T-1238G", {.flags = Cart_DRAM32Mbit}}, // Marvel Super Heroes vs. Street Fighter (Japan)
     {"T-1230G", {.flags = Cart_DRAM32Mbit}}, // Pocket Fighter (Japan)
@@ -96,16 +96,9 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     //{"T-7029H-50", {.flags = StallVDP1OnVRAMWrites}}, // Mega Man X3 (Europe) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
     //{"T-1210G",    {.flags = StallVDP1OnVRAMWrites}}, // Rockman X3 (Japan) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
     {"T-9504G",    {.flags = StallVDP1OnVRAMWrites}}, // Tokimeki Memorial - Forever with You (Japan) -- glitched sprites caused by VDP1 VRAM writes while drawing is active
-    {"T-25412H-5", {.flags = StallVDP1OnVRAMWrites | SlowVDP1}}, // Z (Europe) -- corrupted/partially drawn pause menu sprites
+    {"T-25412H-5", {.flags = StallVDP1OnVRAMWrites}}, // Z (Europe) -- corrupted/partially drawn pause menu sprites
 
     // These need accurate VDP1 timings
-    {"T-18003G", {.flags = SlowVDP1}}, // 3D Baseball - The Majors (Japan) -- team name plates and announcer voice lines glitch out
-    {"T-15906H", {.flags = SlowVDP1}}, // 3D Baseball (USA) -- team name plates and announcer voice lines glitch out
-    {"T-24904G", {.flags = SlowVDP1}}, // Fishing Koushien II (Japan) -- expensive FMVs due to infinite loop drawing the same sprite over and over
-    {"T-20002G", {.flags = SlowVDP1}}, // Funky Fantasy (Japan) -- expensive FMVs due to infinite loop drawing the same sprite over and over
-    {"T-9513G",  {.flags = SlowVDP1}}, // Jikkyou Oshaberi Parodius - Forever with Me (Japan) -- no boot
-    {"T-8102G",  {.flags = SlowVDP1}}, // NBA Jam Tournament Edition (Japan) -- partial text on main menu
-    {"T-8102H",  {.flags = SlowVDP1}}, // NBA Jam Tournament Edition (USA) -- partial text on main menu
     {"T-32201G", {.flags = SkipEmptyVDP1Table}}, // Sekai no Shasou kara - I Swiss-hen - Alps Tozantetsudou no Tabi (Japan) -- runs invalid commands that break system clipping coordinates and abuses processing power
 
     // These need improved overall system timings. All of them result in FMVs being clipped.
