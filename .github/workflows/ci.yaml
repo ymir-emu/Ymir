@@ -11,6 +11,7 @@ permissions:
   contents: read
 
 env:
+  FREEBSD_VERSION: "15.2"
   USERNAME: ymir-emu
   VCPKG_EXE: ${{ github.workspace }}/vcpkg/vcpkg
   VULKAN_SDK_VERSION: "1.4.357.0"
@@ -290,11 +291,11 @@ jobs:
           echo "build-output-dir=${{ github.workspace }}/build" >> "$GITHUB_OUTPUT"
 
       - name: Start FreeBSD VM
-        uses: cross-platform-actions/action@82668f1fbd89d9c99487604f822cbf6716f124d3 # v1.7.0
+        uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
         with:
           operating_system: freebsd
           architecture: ${{ matrix.arch.name }}
-          version: '15.1'
+          version: ${{ env.FREEBSD_VERSION }}
 
       - name: Install dependencies
         run: |
@@ -311,7 +312,7 @@ jobs:
           path: |
             ${{ github.workspace }}/vcpkg/vcpkg
             ${{ github.workspace }}/vcpkg_cache
-          key: freebsd-${{ matrix.arch.name }}-vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
+          key: freebsd-${{ matrix.arch.name }}-vcpkg-${{ env.FREEBSD_VERSION }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-triplets/**') }}
 
       - name: Bootstrap vcpkg
         if: ${{ matrix.build-set.library-only == 'no' && steps.cache-vcpkg.outputs.cache-hit != 'true' }}
