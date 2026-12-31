@@ -43,14 +43,14 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-3121G",    {.flags = Cart_DRAM8Mbit}}, // The King of Fighters '97 (Japan)
     {"T-1515G",    {.flags = Cart_DRAM8Mbit | ForceSH2Cache}}, // Waku Waku 7 (Japan)
 
-    // FastBusTimings and FastMC68EC000 should be removed when overall timings are improved.
+    // ForceSH2Cache and FastMC68EC000 should be removed when overall timings are improved.
     {"T-1245G", {.flags = Cart_DRAM32Mbit}}, // Dungeons and Dragons Collection (Japan)
     {"T-1248G", {.flags = Cart_DRAM32Mbit}}, // Final Fight Revenge (Japan)
     {"T-1238G", {.flags = Cart_DRAM32Mbit}}, // Marvel Super Heroes vs. Street Fighter (Japan)
     {"T-1230G", {.flags = Cart_DRAM32Mbit}}, // Pocket Fighter (Japan)
     {"T-1246G", {.flags = Cart_DRAM32Mbit}}, // Street Fighter Zero 3 (Japan)
-    {"T-1229G", {.flags = Cart_DRAM32Mbit | FastMC68EC000}}, // Vampire Savior (Japan) -- freeze after Now Loading screen [FastMC68EC000]
-    {"6106881", {.flags = Cart_DRAM32Mbit | FastMC68EC000}}, // Vampire Savior (Japan) (Demo) -- freeze after Now Loading screen [FastMC68EC000]
+    {"T-1229G", {.flags = Cart_DRAM32Mbit | ForceSH2Cache | FastMC68EC000}}, // Vampire Savior (Japan) -- crash after Capcom FMV [ForceSH2Cache]; freeze after Now Loading screen [FastMC68EC000]
+    {"6106881", {.flags = Cart_DRAM32Mbit | ForceSH2Cache | FastMC68EC000}}, // Vampire Savior (Japan) (Demo) -- crash after Capcom FMV [ForceSH2Cache]; freeze after Now Loading screen [FastMC68EC000]
     {"T-1226G", {.flags = Cart_DRAM32Mbit}}, // X-Men vs. Street Fighter (Japan)
 
     {"T-16804G", {.flags = Cart_BackupRAM, .cartReason = "Required for saving games"}},   // Dezaemon 2 (Japan)
